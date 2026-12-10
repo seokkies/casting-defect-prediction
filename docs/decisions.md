@@ -33,4 +33,14 @@
 - 검증 구간은 학습 구간(라벨 있는 61,894행, `row_no` 순)에 `TimeSeriesSplit(n_splits=5)`(gap 0)를 쓴 마지막 겹으로 두었다. n_splits는 따로 정하지 않고 scikit-learn 기본값 5를 썼다. 호스트 `.venv`에는 모델 패키지를 넣지 않아서(모델 학습은 4단계 컨테이너에서 한다) 같은 식으로 계산했다(검증 10,315행, row_no 51,581~61,895). 4단계에서 실제 클래스 출력과 맞춰 본다.
 - 노트북 불량률 구간은 학습 구간 `prod_date` 50개를 다시 뽑는 묶음 부트스트랩(B=2000, seed 20261208)이다. seed 1~5로 바꿔도 구간 끝이 0.8%p 안에서 움직였다(`reports/eda_numbers.json` `production_count_bins_seed_spread_pp`).
 - 노트북 집계 숫자는 `reports/eda_numbers.json`에 쓴다. 샷 단위 값이 없어 커밋한다. 샷 하나가 점 하나인 그림은 `reports/figures/private/`(gitignore)에 둔다.
-- 0 값 처리 방향과 비용비 후보는 `docs/problem_definition.md` 6·7절에 적었다. 아직 확정한 것은 아니다.
+- 결측·0 값 처리의 선택지 비교는 `docs/problem_definition.md` 7절에, 비용비 후보는 8절에 적었다. 7절의 숫자는 노트북 14절에서 냈다. 불량률 차이의 구간은 위와 같은 묶음 부트스트랩이고 seed 1~5의 구간 끝 범위를 `reports/eda_numbers.json` `state_defect_train`에 같이 넣었다.
+
+## 2026-12-10 결측·0 값 처리 결정
+
+`docs/problem_definition.md` 7절에서 선택지를 견줘 아래처럼 정했다. 2단계 `stg_shots`와 Pandera 규칙은 이대로 짠다.
+
+- molten_capacity 빈칸: NULL 그대로, `molten_capacity_missing` 표시 열 추가. 결측을 못 받는 기준선(로지스틱·PCA)만 학습 구간 중앙값으로 채운다(7.2 a).
+- molten_capacity 0: NULL로 바꾼다. 표시 열은 원래 빈칸만 1로 둔다(7.3 b).
+- mold_temperature(용융온도) 0: NULL로 바꾼다(7.4 b).
+- mechanical_strength(형체력) 0: 그대로 둔다(7.5 a). 누수 여부는 4단계에서 이 열을 넣은 모델과 뺀 모델을 같이 보고 판단한다.
+- 라벨 결측 1행(row_no 925): 적재 때 `raw.quarantine`으로 보낸다(7.6 a).

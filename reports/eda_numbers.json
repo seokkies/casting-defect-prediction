@@ -1003,6 +1003,32 @@
     "p_defect_after_defect_lag2": 0.4528,
     "p_defect_after_pass_lag2": 0.026
   },
+  "alternation_share": {
+    "columns": [
+      "top_temp1",
+      "top_temp3",
+      "bottom_temp1",
+      "bottom_temp3",
+      "sleeve_temperature"
+    ],
+    "all_rows": 0.7076,
+    "train_period": 0.6981,
+    "test_period": 0.7578,
+    "by_date_min": 0.2,
+    "by_date_median": 0.772,
+    "by_date_max": 0.961,
+    "dates_below_0_5": [
+      "2021-09-16",
+      "2021-10-07",
+      "2021-10-08",
+      "2021-10-09",
+      "2021-10-10",
+      "2021-10-11"
+    ],
+    "spearman_vs_mold_zero_share_by_date": -0.544,
+    "median_share_dates_with_mold_zero": 0.584,
+    "median_share_dates_without_mold_zero": 0.852
+  },
   "split": {
     "n_splits": 5,
     "train_inner": {
@@ -1048,5 +1074,649 @@
       "in_inner": 1270,
       "in_validation": 521
     }
+  },
+  "state_overlap": {
+    "same_row": {
+      "molten_blank": {
+        "molten_blank": 16316,
+        "molten_zero": 0,
+        "mold_zero": 7,
+        "mech_zero": 11
+      },
+      "molten_zero": {
+        "molten_blank": 0,
+        "molten_zero": 394,
+        "mold_zero": 360,
+        "mech_zero": 1
+      },
+      "mold_zero": {
+        "molten_blank": 7,
+        "molten_zero": 360,
+        "mold_zero": 420,
+        "mech_zero": 1
+      },
+      "mech_zero": {
+        "molten_blank": 11,
+        "molten_zero": 1,
+        "mold_zero": 1,
+        "mech_zero": 116
+      }
+    },
+    "mold_zero_rows_by_molten": {
+      "zero": 360,
+      "blank": 7,
+      "value": 53
+    },
+    "molten_zero_without_mold_zero": {
+      "rows": 34,
+      "on_mold_zero_dates": 33
+    },
+    "dates": {
+      "molten_blank": 64,
+      "molten_zero": 24,
+      "mold_zero": 24,
+      "mech_zero": 47
+    },
+    "dates_mold_zero_and_molten_zero": 23,
+    "spearman_by_date_blank_share_vs_mold_zero_share": -0.657,
+    "lag": {
+      "molten_blank": {
+        "base": 0.2216,
+        "after_lag1": 0.0713,
+        "after_lag2": 0.3443,
+        "after_lag3": 0.2289
+      },
+      "molten_zero": {
+        "base": 0.0054,
+        "after_lag1": 0.0076,
+        "after_lag2": 0.0914,
+        "after_lag3": 0.6066
+      },
+      "mold_zero": {
+        "base": 0.0057,
+        "after_lag1": 0.0095,
+        "after_lag2": 0.1381,
+        "after_lag3": 0.6119
+      },
+      "mech_zero": {
+        "base": 0.0016,
+        "after_lag1": 0.0431,
+        "after_lag2": 0.0259,
+        "after_lag3": 0.0603
+      }
+    },
+    "mold_zero_gap3_share": 0.604
+  },
+  "state_defect_train": {
+    "molten_capacity": {
+      "blank": {
+        "shots": 12646,
+        "defects": 520,
+        "rate": 0.0411,
+        "lo": 0.0355,
+        "hi": 0.0476,
+        "dates": 50
+      },
+      "value": {
+        "shots": 48854,
+        "defects": 2265,
+        "rate": 0.0464,
+        "lo": 0.042,
+        "hi": 0.0513,
+        "dates": 50
+      },
+      "zero": {
+        "shots": 394,
+        "defects": 20,
+        "rate": 0.0508,
+        "lo": 0.0288,
+        "hi": 0.0762,
+        "dates": 24
+      },
+      "blank_minus_value": {
+        "diff": -0.0052,
+        "lo": -0.0122,
+        "hi": 0.0014,
+        "lo_seed_range": [
+          -0.0126,
+          -0.0122
+        ],
+        "hi_seed_range": [
+          0.0012,
+          0.0019
+        ]
+      },
+      "zero_minus_value": {
+        "diff": 0.0044,
+        "lo": -0.0182,
+        "hi": 0.0286,
+        "lo_seed_range": [
+          -0.0182,
+          -0.0159
+        ],
+        "hi_seed_range": [
+          0.0269,
+          0.0297
+        ]
+      }
+    },
+    "mold_temperature": {
+      "value": {
+        "shots": 61474,
+        "defects": 2789,
+        "rate": 0.0454,
+        "lo": 0.0414,
+        "hi": 0.0496,
+        "dates": 50
+      },
+      "zero": {
+        "shots": 420,
+        "defects": 16,
+        "rate": 0.0381,
+        "lo": 0.0163,
+        "hi": 0.0617,
+        "dates": 24
+      },
+      "zero_minus_value": {
+        "diff": -0.0073,
+        "lo": -0.0281,
+        "hi": 0.0152,
+        "lo_seed_range": [
+          -0.0284,
+          -0.027
+        ],
+        "hi_seed_range": [
+          0.0139,
+          0.0163
+        ]
+      }
+    },
+    "mechanical_strength": {
+      "value": {
+        "shots": 61797,
+        "defects": 2709,
+        "rate": 0.0438,
+        "lo": 0.04,
+        "hi": 0.0479,
+        "dates": 50
+      },
+      "zero": {
+        "shots": 97,
+        "defects": 96,
+        "rate": 0.9897,
+        "lo": 0.9659,
+        "hi": 1.0,
+        "dates": 37
+      },
+      "zero_minus_value": {
+        "diff": 0.9459,
+        "lo": 0.9221,
+        "hi": 0.9593,
+        "lo_seed_range": [
+          0.9195,
+          0.9228
+        ],
+        "hi_seed_range": [
+          0.9588,
+          0.9594
+        ]
+      }
+    },
+    "mold_temperature_zero_dates_only": {
+      "value": {
+        "shots": 36584,
+        "defects": 1625,
+        "rate": 0.0444,
+        "lo": 0.0399,
+        "hi": 0.0493,
+        "dates": 24
+      },
+      "zero": {
+        "shots": 420,
+        "defects": 16,
+        "rate": 0.0381,
+        "lo": 0.0172,
+        "hi": 0.0612,
+        "dates": 24
+      },
+      "zero_minus_value": {
+        "diff": -0.0063,
+        "lo": -0.0263,
+        "hi": 0.0154,
+        "lo_seed_range": [
+          -0.0269,
+          -0.026
+        ],
+        "hi_seed_range": [
+          0.0154,
+          0.0173
+        ]
+      }
+    },
+    "molten_blank_lower_than_value_dates": 30,
+    "molten_blank_higher_than_value_dates": 19,
+    "train_defects_in_blank_rows_share": 0.1854
+  },
+  "impute_check": {
+    "molten_capacity_valid_1_to_99": {
+      "train_median": 17.0,
+      "train_period": {
+        "train_median": {
+          "observed_rows_covered": 1.0,
+          "mae": 4.1,
+          "exact": 0.097,
+          "mae_train_median_same_rows": 4.1,
+          "missing_rows_with_donor": 1.0
+        },
+        "prev_row": {
+          "observed_rows_covered": 0.744,
+          "mae": 5.24,
+          "exact": 0.144,
+          "mae_train_median_same_rows": 3.95,
+          "missing_rows_with_donor": 0.955
+        },
+        "two_rows_back": {
+          "observed_rows_covered": 0.814,
+          "mae": 3.12,
+          "exact": 0.383,
+          "mae_train_median_same_rows": 4.21,
+          "missing_rows_with_donor": 0.694
+        },
+        "last_seen": {
+          "observed_rows_covered": 1.0,
+          "mae": 4.6,
+          "exact": 0.227,
+          "mae_train_median_same_rows": 4.1,
+          "missing_rows_with_donor": 1.0
+        },
+        "closest_prev_row": {
+          "observed_rows_covered": 0.871,
+          "mae": 0.71,
+          "exact": 0.642,
+          "mae_train_median_same_rows": 4.33,
+          "missing_rows_with_donor": 0.48
+        }
+      },
+      "test_period": {
+        "train_median": {
+          "observed_rows_covered": 1.0,
+          "mae": 3.33,
+          "exact": 0.117,
+          "mae_train_median_same_rows": 3.33,
+          "missing_rows_with_donor": 1.0
+        },
+        "prev_row": {
+          "observed_rows_covered": 0.642,
+          "mae": 3.94,
+          "exact": 0.15,
+          "mae_train_median_same_rows": 3.14,
+          "missing_rows_with_donor": 0.785
+        },
+        "two_rows_back": {
+          "observed_rows_covered": 0.772,
+          "mae": 1.08,
+          "exact": 0.565,
+          "mae_train_median_same_rows": 3.54,
+          "missing_rows_with_donor": 0.5
+        },
+        "last_seen": {
+          "observed_rows_covered": 1.0,
+          "mae": 2.85,
+          "exact": 0.313,
+          "mae_train_median_same_rows": 3.33,
+          "missing_rows_with_donor": 1.0
+        },
+        "closest_prev_row": {
+          "observed_rows_covered": 0.786,
+          "mae": 0.95,
+          "exact": 0.534,
+          "mae_train_median_same_rows": 3.57,
+          "missing_rows_with_donor": 0.462
+        }
+      },
+      "last6_dates": {
+        "train_median": {
+          "observed_rows_covered": 1.0,
+          "mae": 2.84,
+          "exact": 0.138,
+          "mae_train_median_same_rows": 2.84,
+          "missing_rows_with_donor": 1.0
+        },
+        "prev_row": {
+          "observed_rows_covered": 0.519,
+          "mae": 2.45,
+          "exact": 0.164,
+          "mae_train_median_same_rows": 2.78,
+          "missing_rows_with_donor": 0.5
+        },
+        "two_rows_back": {
+          "observed_rows_covered": 0.529,
+          "mae": 1.72,
+          "exact": 0.274,
+          "mae_train_median_same_rows": 3.13,
+          "missing_rows_with_donor": 0.49
+        },
+        "last_seen": {
+          "observed_rows_covered": 1.0,
+          "mae": 2.13,
+          "exact": 0.194,
+          "mae_train_median_same_rows": 2.84,
+          "missing_rows_with_donor": 1.0
+        },
+        "closest_prev_row": {
+          "observed_rows_covered": 0.547,
+          "mae": 1.67,
+          "exact": 0.273,
+          "mae_train_median_same_rows": 3.22,
+          "missing_rows_with_donor": 0.461
+        }
+      }
+    },
+    "mold_temperature_valid_nonzero": {
+      "train_median": 594.0,
+      "train_period": {
+        "train_median": {
+          "observed_rows_covered": 1.0,
+          "mae": 6.31,
+          "exact": 0.077,
+          "mae_train_median_same_rows": 6.31,
+          "missing_rows_with_donor": 1.0
+        },
+        "prev_row": {
+          "observed_rows_covered": 0.993,
+          "mae": 6.18,
+          "exact": 0.157,
+          "mae_train_median_same_rows": 6.32,
+          "missing_rows_with_donor": 0.99
+        },
+        "two_rows_back": {
+          "observed_rows_covered": 0.994,
+          "mae": 3.15,
+          "exact": 0.347,
+          "mae_train_median_same_rows": 6.32,
+          "missing_rows_with_donor": 0.862
+        },
+        "last_seen": {
+          "observed_rows_covered": 1.0,
+          "mae": 6.18,
+          "exact": 0.157,
+          "mae_train_median_same_rows": 6.31,
+          "missing_rows_with_donor": 1.0
+        },
+        "closest_prev_row": {
+          "observed_rows_covered": 0.998,
+          "mae": 0.83,
+          "exact": 0.51,
+          "mae_train_median_same_rows": 6.24,
+          "missing_rows_with_donor": 0.2
+        }
+      },
+      "test_period": {
+        "train_median": {
+          "observed_rows_covered": 1.0,
+          "mae": 3.17,
+          "exact": 0.082,
+          "mae_train_median_same_rows": 3.17,
+          "missing_rows_with_donor": null
+        },
+        "prev_row": {
+          "observed_rows_covered": 1.0,
+          "mae": 4.42,
+          "exact": 0.266,
+          "mae_train_median_same_rows": 3.17,
+          "missing_rows_with_donor": null
+        },
+        "two_rows_back": {
+          "observed_rows_covered": 1.0,
+          "mae": 1.0,
+          "exact": 0.489,
+          "mae_train_median_same_rows": 3.17,
+          "missing_rows_with_donor": null
+        },
+        "last_seen": {
+          "observed_rows_covered": 1.0,
+          "mae": 4.42,
+          "exact": 0.266,
+          "mae_train_median_same_rows": 3.17,
+          "missing_rows_with_donor": null
+        },
+        "closest_prev_row": {
+          "observed_rows_covered": 1.0,
+          "mae": 0.83,
+          "exact": 0.471,
+          "mae_train_median_same_rows": 3.17,
+          "missing_rows_with_donor": null
+        }
+      },
+      "last6_dates": {
+        "train_median": {
+          "observed_rows_covered": 1.0,
+          "mae": 2.04,
+          "exact": 0.062,
+          "mae_train_median_same_rows": 2.04,
+          "missing_rows_with_donor": null
+        },
+        "prev_row": {
+          "observed_rows_covered": 1.0,
+          "mae": 1.08,
+          "exact": 0.529,
+          "mae_train_median_same_rows": 2.04,
+          "missing_rows_with_donor": null
+        },
+        "two_rows_back": {
+          "observed_rows_covered": 1.0,
+          "mae": 0.84,
+          "exact": 0.406,
+          "mae_train_median_same_rows": 2.04,
+          "missing_rows_with_donor": null
+        },
+        "last_seen": {
+          "observed_rows_covered": 1.0,
+          "mae": 1.08,
+          "exact": 0.529,
+          "mae_train_median_same_rows": 2.04,
+          "missing_rows_with_donor": null
+        },
+        "closest_prev_row": {
+          "observed_rows_covered": 1.0,
+          "mae": 0.78,
+          "exact": 0.457,
+          "mae_train_median_same_rows": 2.04,
+          "missing_rows_with_donor": null
+        }
+      }
+    }
+  },
+  "stream_match": {
+    "closest_lag_share": {
+      "1": 0.077,
+      "2": 0.355,
+      "3": 0.287,
+      "4": 0.1,
+      "5": 0.049,
+      "6": 0.133
+    },
+    "bottom_temp1_median_abs_diff": {
+      "molten_blank": {
+        "vs_prev_same_state_row": 2.0,
+        "vs_prev_row": 127.0,
+        "rows": 13678
+      },
+      "mold_zero": {
+        "vs_prev_same_state_row": 4.0,
+        "vs_prev_row": 111.0,
+        "rows": 367
+      }
+    },
+    "closest_prev_state": {
+      "train_period": {
+        "blank": {
+          "blank": 0.513,
+          "value": 0.487,
+          "zero": 0.0
+        },
+        "value": {
+          "blank": 0.126,
+          "value": 0.872,
+          "zero": 0.002
+        },
+        "zero": {
+          "blank": 0.015,
+          "value": 0.256,
+          "zero": 0.728
+        }
+      },
+      "test_period": {
+        "blank": {
+          "blank": 0.539,
+          "value": 0.461
+        },
+        "value": {
+          "blank": 0.214,
+          "value": 0.786
+        }
+      },
+      "last6_dates": {
+        "blank": {
+          "blank": 0.539,
+          "value": 0.461
+        },
+        "value": {
+          "blank": 0.453,
+          "value": 0.547
+        }
+      }
+    }
+  },
+  "molten_missing_drift": {
+    "train_period": {
+      "rows": 61895,
+      "blank_rows": 12646,
+      "blank_rate": 0.2043,
+      "run_len_1_share": 0.976,
+      "run_len_max": 6,
+      "blank_after_blank_lag1": 0.03,
+      "blank_after_blank_lag2": 0.299,
+      "blank_rate_bt1_lower_than_neighbours": 0.361,
+      "blank_rate_bt1_higher_than_neighbours": 0.073,
+      "observed_median": 17.0
+    },
+    "test_period": {
+      "rows": 11717,
+      "blank_rows": 3670,
+      "blank_rate": 0.3132,
+      "run_len_1_share": 0.861,
+      "run_len_max": 11,
+      "blank_after_blank_lag1": 0.214,
+      "blank_after_blank_lag2": 0.5,
+      "blank_rate_bt1_lower_than_neighbours": 0.508,
+      "blank_rate_bt1_higher_than_neighbours": 0.149,
+      "observed_median": 18.0
+    },
+    "last6_dates": {
+      "rows": 2741,
+      "blank_rows": 1345,
+      "blank_rate": 0.4907,
+      "run_len_1_share": 0.521,
+      "run_len_max": 11,
+      "blank_after_blank_lag1": 0.5,
+      "blank_after_blank_lag2": 0.51,
+      "blank_rate_bt1_lower_than_neighbours": 0.519,
+      "blank_rate_bt1_higher_than_neighbours": 0.474,
+      "observed_median": 19.0
+    },
+    "train_inner_rate": 0.2027,
+    "validation_rate": 0.2124,
+    "train_dates_rate_min": 0.092,
+    "train_dates_rate_max": 0.29,
+    "test_dates_above_train_max": [
+      "2021-10-06",
+      "2021-10-07",
+      "2021-10-08",
+      "2021-10-09",
+      "2021-10-10",
+      "2021-10-11"
+    ],
+    "test_rows_on_those_dates": 2741
+  },
+  "scale_effect_train": {
+    "mold_temperature": {
+      "std_as_is": 49.56,
+      "std_zero_to_null": 10.8,
+      "median_as_is": 594.0,
+      "median_zero_to_null": 594.0,
+      "mean_as_is": 585.32,
+      "mean_zero_to_null": 589.32,
+      "zero_in_std_units_as_is": -11.8
+    },
+    "molten_capacity": {
+      "std_as_is": 14.55,
+      "std_zero_to_null": 14.54,
+      "median_as_is": 17.0,
+      "median_zero_to_null": 17.0,
+      "mean_as_is": 16.11,
+      "mean_zero_to_null": 16.24,
+      "zero_in_std_units_as_is": -1.1,
+      "std_valid_1_to_99": 5.03,
+      "rows_100_or_more": 32
+    },
+    "mechanical_strength": {
+      "std_as_is": 3.93,
+      "std_zero_to_null": 1.88,
+      "median_as_is": 87.0,
+      "median_zero_to_null": 87.0,
+      "mean_as_is": 87.12,
+      "mean_zero_to_null": 87.26,
+      "zero_in_std_units_as_is": -22.2
+    }
+  },
+  "single_auc_variants_train": {
+    "molten_as_is": 0.51,
+    "molten_zero_to_null": 0.51,
+    "molten_blank_to_median": 0.506,
+    "molten_blank_and_zero_to_median": 0.507,
+    "molten_missing_flag_blank_only": 0.49,
+    "molten_missing_flag_blank_or_zero": 0.49,
+    "mold_as_is": 0.538,
+    "mold_zero_to_null": 0.538,
+    "mech_as_is": 0.439,
+    "mech_zero_to_null": 0.454,
+    "mech_zero_to_median": 0.452
+  },
+  "mech_zero_overlap": {
+    "injection_pressure_low_edge": 614.0,
+    "train_mech_zero": 97,
+    "train_mech_zero_and_ip_low": 97,
+    "train_mech_zero_and_biscuit_520_522": 91,
+    "train_ip_low": 1602,
+    "train_ip_low_defects": 1582,
+    "train_mech_zero_defects_share_of_all_defects": 0.0342,
+    "test_period_mech_zero": 19,
+    "test_period_mech_zero_and_ip_low": 19
+  },
+  "rolling_window_touch": {
+    "rows_with_mold_zero_in_prev5": 1379,
+    "rows_with_molten_zero_in_prev5": 1358,
+    "rows_prev5_all_blank": {
+      "train_period": 8,
+      "test_period": 108,
+      "last6_dates": 96
+    },
+    "rows_prev5_all_blank_or_zero": {
+      "train_period": 11,
+      "test_period": 108,
+      "last6_dates": 96
+    }
+  },
+  "label_missing_row": {
+    "row_no": 925,
+    "null_columns": 12,
+    "value_columns_kept": [
+      "mold_temperature",
+      "facility_CycleTime",
+      "production_CycleTime",
+      "molten_capacity"
+    ],
+    "cycle_times_equal_column_min": true
   }
 }

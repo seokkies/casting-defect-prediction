@@ -26,7 +26,7 @@
 
 ## 처리 방법 요약
 
-- 0 값 처리(mold_temperature, molten_capacity, mechanical_strength)는 `docs/problem_definition.md` 6절에 적은 방향이고 2단계 전에 확정한다. 아래 처리 칸의 0 값 부분도 그 방향대로 적었다.
+- 0 값 처리(mold_temperature, molten_capacity, mechanical_strength)는 `docs/problem_definition.md` 0절 표대로 정했다(`docs/decisions.md` 2026-12-10). 아래 처리 칸의 0 값 부분이 그 결정이다.
 - 극단값은 지우거나 바꾸지 않는다. 학습 구간에서 극단값 행의 불량률이 매우 높아(injection_pressure 낮은 쪽 1,602행 중 1,582행 불량) 센서 오류보다 실제 공정 상태로 보는 편이 데이터와 맞는다. 근거는 `reports/eda_numbers.json`의 `extremes_3iqr`. 가이드북도 이상치를 지우면 불량 데이터가 같이 지워질 수 있다고 적는다(p.46).
 - 상수 열 top_temp4·bottom_temp4는 staging에서 뺀다. line_unit·production은 staging까지 두고 피처에서 뺀다.
 
@@ -41,11 +41,11 @@
 | `timestamp` | 문자열(YYYY-MM-DD) | 날짜 | "생산 일자"(가이드북 p.7 표 1). 이름과 달리 날짜 라벨이 들어 있다 | 0 | 해당 없음 | `prod_date`로 옮긴다. 일별 집계와 분할 경계에 쓴다 | 레코드 저장 시점(P53). 시각 열과 서로 맞지 않는다[확인 필요] |
 | `date` | 문자열(H:MM:SS) | 시:분:초 | "생산 시간"(가이드북 p.7 표 1). 이름과 달리 시각이 들어 있다 | 0 | 해당 없음 | `clock_time`으로 보관. `shot_ts` 계산에만 쓴다 | 레코드 저장 시점(P53) |
 | `production_count` | 정수 | 개(순번) | "제품 생산 개수"(가이드북 p.7 표 1). 파일에서는 날짜 라벨마다 1부터 빠짐없이 센다(`docs/data_check.json`). 1로 돌아가는 것이 가동 중단인지는 모름[확인 필요] | 0 | 0 | 그대로. 피처로 쓴다(`docs/problem_definition.md` 5절) | 출처 없음, 추정: 샷 후 |
-| `mold_temperature` | 정수 | 출처 없음, 추정: °C | "용융온도"(가이드북 p.7 표 1). 열 이름(금형 온도)과 다르다. 위 "열 이름으로 짐작한 뜻과 가이드북이 다른 곳" 참고 | 0 | 420 | 0 → NULL(2단계 전 확정). 그 밖은 그대로 | 모름 |
+| `mold_temperature` | 정수 | 출처 없음, 추정: °C | "용융온도"(가이드북 p.7 표 1). 열 이름(금형 온도)과 다르다. 위 "열 이름으로 짐작한 뜻과 가이드북이 다른 곳" 참고 | 0 | 420 | 0 → NULL(2026-12-10 결정). 그 밖은 그대로 | 모름 |
 | `facility_CycleTime` | 정수 | 출처 없음, 추정: 초. 출처: K24 "단위: 초?", SR23 "cycle time (s)", 다른 데이터셋 기준 | "설비 사이클 시간"(가이드북 p.7 표 1) | 0 | 0 | 그대로 | 출처 없음, 추정: 샷 후(사이클이 끝나야 계산) |
 | `production_CycleTime` | 정수 | 출처 없음, 추정: 초. 출처: K24 "단위: 초?", 다른 데이터셋 기준 | "생산 사이클 시간"(가이드북 p.7 표 1). 파일에서 facility_CycleTime과 상관 0.98, 차이 중앙값 5(`column_overlap`) | 0 | 0 | 그대로 | 출처 없음, 추정: 샷 후 |
-| `mechanical_strength` | 정수 | 출처 없음 | "형체력"(가이드북 p.7 표 1). 이름(기계적 강도)과 다르다. 학습 구간에서 0인 97행 중 96행이 불량이다 | 1 | 116 | 0 그대로(2단계 전 확정). 라벨 결측 행의 결측 1개 | 출처 없음, 추정: 사출 전 설비가 거는 힘이라 샷 전~중. 0이 언제 찍히는지는 모름[확인 필요] |
-| `molten_capacity` | 정수 | 출처 없음 | "용탕량"(가이드북 p.7 표 1). 가이드북 예제는 결측 약 22%를 이유로 이 열을 뺐다(p.26) | 16,316(22.2%) | 394 | 결측은 NULL 그대로 + `molten_capacity_missing` 표시 열. 0 → NULL(2단계 전 확정) | 출처 없음, 추정: 샷 전~중 |
+| `mechanical_strength` | 정수 | 출처 없음 | "형체력"(가이드북 p.7 표 1). 이름(기계적 강도)과 다르다. 학습 구간에서 0인 97행 중 96행이 불량이다 | 1 | 116 | 0 그대로(2026-12-10 결정). 라벨 결측 행의 결측 1개 | 출처 없음, 추정: 사출 전 설비가 거는 힘이라 샷 전~중. 0이 언제 찍히는지는 모름[확인 필요] |
+| `molten_capacity` | 정수 | 출처 없음 | "용탕량"(가이드북 p.7 표 1). 가이드북 예제는 결측 약 22%를 이유로 이 열을 뺐다(p.26) | 16,316(22.2%) | 394 | 결측은 NULL 그대로 + `molten_capacity_missing` 표시 열(`docs/problem_definition.md` 7.2절). 0 → NULL, 표시 열은 원래 빈칸만(2026-12-10 결정) | 출처 없음, 추정: 샷 전~중 |
 | `injection_pressure` | 정수 | 출처 없음. 출처: K24 "MPa?", SR23 "kgf", 다른 데이터셋 기준(서로 다르다) | "주입 압력"(가이드북 p.7 표 1) | 1 | 0 | 그대로 | 출처 없음, 추정: 샷 중 |
 | `sleeve_temperature` | 정수 | 출처 없음, 추정: °C | "슬리브 온도"(가이드북 p.7 표 1). 슬리브는 쇳물을 밀어 넣는 실린더(CMP "Sleeve, shot: The molten metal chamber of a cold-chamber die casting machine") | 1 | 0 | 그대로. 1,130이 57행 반복된다(`repeated_large_values`) | 모름 |
 | `top_temp1` | 정수 | 출처 없음, 추정: °C | "상금형온도 1"(가이드북 p.7 표 1) | 1 | 0 | 그대로 | 모름 |

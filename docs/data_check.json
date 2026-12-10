@@ -1,0 +1,814 @@
+{
+  "source_file": "Investment_Casting.csv",
+  "mismatch": 0,
+  "checks": [
+    {
+      "key": "file_bytes",
+      "item": "파일 크기(바이트)",
+      "expected": 8586965,
+      "measured": 8586965,
+      "ok": true
+    },
+    {
+      "key": "file_bom",
+      "item": "UTF-8 BOM 있음",
+      "expected": false,
+      "measured": false,
+      "ok": true
+    },
+    {
+      "key": "file_utf8",
+      "item": "UTF-8로 읽힘",
+      "expected": true,
+      "measured": true,
+      "ok": true
+    },
+    {
+      "key": "file_line_ending",
+      "item": "줄바꿈(모든 줄이 CRLF / LF / 섞임)",
+      "expected": "CRLF",
+      "measured": "CRLF",
+      "ok": true
+    },
+    {
+      "key": "file_ascii_only",
+      "item": "ASCII만",
+      "expected": true,
+      "measured": true,
+      "ok": true
+    },
+    {
+      "key": "n_rows",
+      "item": "행 수",
+      "expected": 73612,
+      "measured": 73612,
+      "ok": true
+    },
+    {
+      "key": "n_cols",
+      "item": "열 수",
+      "expected": 23,
+      "measured": 23,
+      "ok": true
+    },
+    {
+      "key": "columns",
+      "item": "열 이름과 순서",
+      "expected": [
+        "line_unit",
+        "production",
+        "timestamp",
+        "date",
+        "production_count",
+        "mold_temperature",
+        "facility_CycleTime",
+        "production_CycleTime",
+        "mechanical_strength",
+        "molten_capacity",
+        "injection_pressure",
+        "sleeve_temperature",
+        "top_temp1",
+        "top_temp2",
+        "top_temp3",
+        "top_temp4",
+        "bottom_temp1",
+        "bottom_temp2",
+        "bottom_temp3",
+        "bottom_temp4",
+        "biscuit_thickness",
+        "cooling_water_temp",
+        "PassOrFail"
+      ],
+      "measured": [
+        "line_unit",
+        "production",
+        "timestamp",
+        "date",
+        "production_count",
+        "mold_temperature",
+        "facility_CycleTime",
+        "production_CycleTime",
+        "mechanical_strength",
+        "molten_capacity",
+        "injection_pressure",
+        "sleeve_temperature",
+        "top_temp1",
+        "top_temp2",
+        "top_temp3",
+        "top_temp4",
+        "bottom_temp1",
+        "bottom_temp2",
+        "bottom_temp3",
+        "bottom_temp4",
+        "biscuit_thickness",
+        "cooling_water_temp",
+        "PassOrFail"
+      ],
+      "ok": true
+    },
+    {
+      "key": "duplicate_rows",
+      "item": "완전 중복 행",
+      "expected": 0,
+      "measured": 0,
+      "ok": true
+    },
+    {
+      "key": "label_0",
+      "item": "PassOrFail = 0",
+      "expected": 70334,
+      "measured": 70334,
+      "ok": true
+    },
+    {
+      "key": "label_1",
+      "item": "PassOrFail = 1",
+      "expected": 3277,
+      "measured": 3277,
+      "ok": true
+    },
+    {
+      "key": "label_missing",
+      "item": "PassOrFail 결측",
+      "expected": 1,
+      "measured": 1,
+      "ok": true
+    },
+    {
+      "key": "line_unit_nunique",
+      "item": "line_unit 값 종류",
+      "expected": 1,
+      "measured": 1,
+      "ok": true
+    },
+    {
+      "key": "production_nunique",
+      "item": "production 값 종류",
+      "expected": 1,
+      "measured": 1,
+      "ok": true
+    },
+    {
+      "key": "constant_numeric_columns",
+      "item": "상수 수치 열",
+      "expected": [
+        "top_temp4",
+        "bottom_temp4"
+      ],
+      "measured": [
+        "top_temp4",
+        "bottom_temp4"
+      ],
+      "ok": true
+    },
+    {
+      "key": "molten_capacity_missing",
+      "item": "molten_capacity 결측",
+      "expected": 16316,
+      "measured": 16316,
+      "ok": true
+    },
+    {
+      "key": "other_missing_row_nos",
+      "item": "molten_capacity 말고 결측이 있는 행(파일 순서)",
+      "expected": [
+        925
+      ],
+      "measured": [
+        925
+      ],
+      "ok": true
+    },
+    {
+      "key": "other_missing_columns",
+      "item": "그 행에서 비어 있는 열",
+      "expected": [
+        "PassOrFail",
+        "biscuit_thickness",
+        "bottom_temp1",
+        "bottom_temp2",
+        "bottom_temp3",
+        "cooling_water_temp",
+        "injection_pressure",
+        "mechanical_strength",
+        "sleeve_temperature",
+        "top_temp1",
+        "top_temp2",
+        "top_temp3"
+      ],
+      "measured": [
+        "PassOrFail",
+        "biscuit_thickness",
+        "bottom_temp1",
+        "bottom_temp2",
+        "bottom_temp3",
+        "cooling_water_temp",
+        "injection_pressure",
+        "mechanical_strength",
+        "sleeve_temperature",
+        "top_temp1",
+        "top_temp2",
+        "top_temp3"
+      ],
+      "ok": true
+    },
+    {
+      "key": "zero_mold_temperature",
+      "item": "mold_temperature 0 값",
+      "expected": 420,
+      "measured": 420,
+      "ok": true
+    },
+    {
+      "key": "zero_molten_capacity",
+      "item": "molten_capacity 0 값",
+      "expected": 394,
+      "measured": 394,
+      "ok": true
+    },
+    {
+      "key": "zero_mechanical_strength",
+      "item": "mechanical_strength 0 값",
+      "expected": 116,
+      "measured": 116,
+      "ok": true
+    },
+    {
+      "key": "top_temp2_max",
+      "item": "top_temp2 최댓값",
+      "expected": 8264,
+      "measured": 8264.0,
+      "ok": true
+    },
+    {
+      "key": "prod_date_min",
+      "item": "prod_date 처음",
+      "expected": "2021-08-04",
+      "measured": "2021-08-04",
+      "ok": true
+    },
+    {
+      "key": "prod_date_max",
+      "item": "prod_date 끝",
+      "expected": "2021-10-11",
+      "measured": "2021-10-11",
+      "ok": true
+    },
+    {
+      "key": "prod_date_nunique",
+      "item": "prod_date 개수",
+      "expected": 64,
+      "measured": 64,
+      "ok": true
+    },
+    {
+      "key": "rows_per_date_min",
+      "item": "날짜 라벨별 행 수 최소",
+      "expected": 18,
+      "measured": 18,
+      "ok": true
+    },
+    {
+      "key": "rows_per_date_max",
+      "item": "날짜 라벨별 행 수 최대",
+      "expected": 1928,
+      "measured": 1928,
+      "ok": true
+    },
+    {
+      "key": "sorted_by_date_count",
+      "item": "(날짜 라벨, production_count) 오름차순",
+      "expected": true,
+      "measured": true,
+      "ok": true
+    },
+    {
+      "key": "gap_min_seconds",
+      "item": "시각 간격 최소(초, 24시간 나머지)",
+      "expected": 70,
+      "measured": 70,
+      "ok": true
+    },
+    {
+      "key": "gap_max_seconds",
+      "item": "시각 간격 최대(초)",
+      "expected": 159,
+      "measured": 159,
+      "ok": true
+    },
+    {
+      "key": "midnight_wraps",
+      "item": "0시 넘김",
+      "expected": 97,
+      "measured": 97,
+      "ok": true
+    },
+    {
+      "key": "shot_ts_increasing",
+      "item": "shot_ts가 row_no 순서로 증가",
+      "expected": true,
+      "measured": true,
+      "ok": true
+    },
+    {
+      "key": "shot_ts_duplicates",
+      "item": "shot_ts 중복",
+      "expected": 0,
+      "measured": 0,
+      "ok": true
+    },
+    {
+      "key": "test_rows",
+      "item": "시험 구간 행 수",
+      "expected": 11717,
+      "measured": 11717,
+      "ok": true
+    },
+    {
+      "key": "test_defects",
+      "item": "시험 구간 불량 수",
+      "expected": 472,
+      "measured": 472,
+      "ok": true
+    }
+  ],
+  "measured": {
+    "file_bytes": 8586965,
+    "file_bom": false,
+    "file_line_ending": "CRLF",
+    "file_ascii_only": true,
+    "file_utf8": true,
+    "n_rows": 73612,
+    "n_cols": 23,
+    "columns": [
+      "line_unit",
+      "production",
+      "timestamp",
+      "date",
+      "production_count",
+      "mold_temperature",
+      "facility_CycleTime",
+      "production_CycleTime",
+      "mechanical_strength",
+      "molten_capacity",
+      "injection_pressure",
+      "sleeve_temperature",
+      "top_temp1",
+      "top_temp2",
+      "top_temp3",
+      "top_temp4",
+      "bottom_temp1",
+      "bottom_temp2",
+      "bottom_temp3",
+      "bottom_temp4",
+      "biscuit_thickness",
+      "cooling_water_temp",
+      "PassOrFail"
+    ],
+    "duplicate_rows": 0,
+    "label_0": 70334,
+    "label_1": 3277,
+    "label_missing": 1,
+    "line_unit_nunique": 1,
+    "production_nunique": 1,
+    "constant_numeric_columns": [
+      "top_temp4",
+      "bottom_temp4"
+    ],
+    "constant_values": {
+      "top_temp4": 1620,
+      "bottom_temp4": 1880
+    },
+    "molten_capacity_missing": 16316,
+    "other_missing_row_nos": [
+      925
+    ],
+    "other_missing_columns": [
+      "PassOrFail",
+      "biscuit_thickness",
+      "bottom_temp1",
+      "bottom_temp2",
+      "bottom_temp3",
+      "cooling_water_temp",
+      "injection_pressure",
+      "mechanical_strength",
+      "sleeve_temperature",
+      "top_temp1",
+      "top_temp2",
+      "top_temp3"
+    ],
+    "zero_mold_temperature": 420,
+    "zero_molten_capacity": 394,
+    "zero_mechanical_strength": 116,
+    "top_temp2_max": 8264.0,
+    "prod_date_min": "2021-08-04",
+    "prod_date_max": "2021-10-11",
+    "prod_date_nunique": 64,
+    "rows_per_date_min": 18,
+    "rows_per_date_max": 1928,
+    "sorted_by_date_count": true,
+    "production_count_restarts_per_date": true,
+    "gap_min_seconds": 70,
+    "gap_max_seconds": 159,
+    "midnight_wraps": 97,
+    "shot_ts_increasing": true,
+    "shot_ts_duplicates": 0,
+    "shot_ts_first": "2021-08-04T07:04:11+09:00",
+    "shot_ts_last": "2021-11-09T21:49:45+09:00",
+    "test_start_date": "2021-09-28",
+    "test_first_row_no": 61896,
+    "test_dates": 14,
+    "test_rows": 11717,
+    "test_defects": 472,
+    "test_label_missing": 0,
+    "train_rows": 61894,
+    "train_defects": 2805,
+    "labeled_rows": 73611,
+    "daily": [
+      {
+        "prod_date": "2021-08-04",
+        "rows": 18,
+        "defects": 0,
+        "defect_rate": 0.0
+      },
+      {
+        "prod_date": "2021-08-05",
+        "rows": 1230,
+        "defects": 77,
+        "defect_rate": 0.0626
+      },
+      {
+        "prod_date": "2021-08-06",
+        "rows": 1818,
+        "defects": 76,
+        "defect_rate": 0.0418
+      },
+      {
+        "prod_date": "2021-08-07",
+        "rows": 1246,
+        "defects": 100,
+        "defect_rate": 0.0803
+      },
+      {
+        "prod_date": "2021-08-08",
+        "rows": 1805,
+        "defects": 71,
+        "defect_rate": 0.0393
+      },
+      {
+        "prod_date": "2021-08-09",
+        "rows": 1844,
+        "defects": 62,
+        "defect_rate": 0.0336
+      },
+      {
+        "prod_date": "2021-08-10",
+        "rows": 1606,
+        "defects": 70,
+        "defect_rate": 0.0436
+      },
+      {
+        "prod_date": "2021-08-11",
+        "rows": 1375,
+        "defects": 45,
+        "defect_rate": 0.0327
+      },
+      {
+        "prod_date": "2021-08-12",
+        "rows": 1207,
+        "defects": 40,
+        "defect_rate": 0.0331
+      },
+      {
+        "prod_date": "2021-08-13",
+        "rows": 1282,
+        "defects": 46,
+        "defect_rate": 0.0359
+      },
+      {
+        "prod_date": "2021-08-14",
+        "rows": 635,
+        "defects": 14,
+        "defect_rate": 0.022
+      },
+      {
+        "prod_date": "2021-08-18",
+        "rows": 802,
+        "defects": 54,
+        "defect_rate": 0.0673
+      },
+      {
+        "prod_date": "2021-08-19",
+        "rows": 1228,
+        "defects": 40,
+        "defect_rate": 0.0326
+      },
+      {
+        "prod_date": "2021-08-20",
+        "rows": 1097,
+        "defects": 42,
+        "defect_rate": 0.0383
+      },
+      {
+        "prod_date": "2021-08-21",
+        "rows": 506,
+        "defects": 36,
+        "defect_rate": 0.0711
+      },
+      {
+        "prod_date": "2021-08-22",
+        "rows": 1112,
+        "defects": 56,
+        "defect_rate": 0.0504
+      },
+      {
+        "prod_date": "2021-08-23",
+        "rows": 1094,
+        "defects": 79,
+        "defect_rate": 0.0722
+      },
+      {
+        "prod_date": "2021-08-24",
+        "rows": 1057,
+        "defects": 75,
+        "defect_rate": 0.071
+      },
+      {
+        "prod_date": "2021-08-25",
+        "rows": 1087,
+        "defects": 65,
+        "defect_rate": 0.0598
+      },
+      {
+        "prod_date": "2021-08-26",
+        "rows": 744,
+        "defects": 94,
+        "defect_rate": 0.1263
+      },
+      {
+        "prod_date": "2021-08-27",
+        "rows": 1002,
+        "defects": 50,
+        "defect_rate": 0.0499
+      },
+      {
+        "prod_date": "2021-08-28",
+        "rows": 526,
+        "defects": 41,
+        "defect_rate": 0.0779
+      },
+      {
+        "prod_date": "2021-08-29",
+        "rows": 1247,
+        "defects": 58,
+        "defect_rate": 0.0465
+      },
+      {
+        "prod_date": "2021-08-30",
+        "rows": 1248,
+        "defects": 49,
+        "defect_rate": 0.0393
+      },
+      {
+        "prod_date": "2021-08-31",
+        "rows": 1477,
+        "defects": 78,
+        "defect_rate": 0.0528
+      },
+      {
+        "prod_date": "2021-09-01",
+        "rows": 1848,
+        "defects": 92,
+        "defect_rate": 0.0498
+      },
+      {
+        "prod_date": "2021-09-02",
+        "rows": 1885,
+        "defects": 65,
+        "defect_rate": 0.0345
+      },
+      {
+        "prod_date": "2021-09-03",
+        "rows": 1928,
+        "defects": 59,
+        "defect_rate": 0.0306
+      },
+      {
+        "prod_date": "2021-09-04",
+        "rows": 803,
+        "defects": 39,
+        "defect_rate": 0.0486
+      },
+      {
+        "prod_date": "2021-09-05",
+        "rows": 1910,
+        "defects": 55,
+        "defect_rate": 0.0288
+      },
+      {
+        "prod_date": "2021-09-06",
+        "rows": 1793,
+        "defects": 81,
+        "defect_rate": 0.0452
+      },
+      {
+        "prod_date": "2021-09-07",
+        "rows": 1898,
+        "defects": 64,
+        "defect_rate": 0.0337
+      },
+      {
+        "prod_date": "2021-09-08",
+        "rows": 1453,
+        "defects": 49,
+        "defect_rate": 0.0337
+      },
+      {
+        "prod_date": "2021-09-11",
+        "rows": 1229,
+        "defects": 45,
+        "defect_rate": 0.0366
+      },
+      {
+        "prod_date": "2021-09-12",
+        "rows": 414,
+        "defects": 2,
+        "defect_rate": 0.0048
+      },
+      {
+        "prod_date": "2021-09-13",
+        "rows": 210,
+        "defects": 19,
+        "defect_rate": 0.0905
+      },
+      {
+        "prod_date": "2021-09-14",
+        "rows": 1233,
+        "defects": 45,
+        "defect_rate": 0.0365
+      },
+      {
+        "prod_date": "2021-09-15",
+        "rows": 872,
+        "defects": 46,
+        "defect_rate": 0.0528
+      },
+      {
+        "prod_date": "2021-09-16",
+        "rows": 949,
+        "defects": 36,
+        "defect_rate": 0.0379
+      },
+      {
+        "prod_date": "2021-09-17",
+        "rows": 1856,
+        "defects": 89,
+        "defect_rate": 0.048
+      },
+      {
+        "prod_date": "2021-09-18",
+        "rows": 1736,
+        "defects": 112,
+        "defect_rate": 0.0645
+      },
+      {
+        "prod_date": "2021-09-19",
+        "rows": 1791,
+        "defects": 84,
+        "defect_rate": 0.0469
+      },
+      {
+        "prod_date": "2021-09-20",
+        "rows": 829,
+        "defects": 48,
+        "defect_rate": 0.0579
+      },
+      {
+        "prod_date": "2021-09-21",
+        "rows": 1764,
+        "defects": 83,
+        "defect_rate": 0.0471
+      },
+      {
+        "prod_date": "2021-09-22",
+        "rows": 1612,
+        "defects": 72,
+        "defect_rate": 0.0447
+      },
+      {
+        "prod_date": "2021-09-23",
+        "rows": 1401,
+        "defects": 52,
+        "defect_rate": 0.0371
+      },
+      {
+        "prod_date": "2021-09-24",
+        "rows": 1212,
+        "defects": 40,
+        "defect_rate": 0.033
+      },
+      {
+        "prod_date": "2021-09-25",
+        "rows": 1176,
+        "defects": 42,
+        "defect_rate": 0.0357
+      },
+      {
+        "prod_date": "2021-09-26",
+        "rows": 1229,
+        "defects": 48,
+        "defect_rate": 0.0391
+      },
+      {
+        "prod_date": "2021-09-27",
+        "rows": 571,
+        "defects": 20,
+        "defect_rate": 0.035
+      },
+      {
+        "prod_date": "2021-09-28",
+        "rows": 1084,
+        "defects": 59,
+        "defect_rate": 0.0544
+      },
+      {
+        "prod_date": "2021-09-29",
+        "rows": 1213,
+        "defects": 44,
+        "defect_rate": 0.0363
+      },
+      {
+        "prod_date": "2021-09-30",
+        "rows": 1262,
+        "defects": 33,
+        "defect_rate": 0.0261
+      },
+      {
+        "prod_date": "2021-10-01",
+        "rows": 1265,
+        "defects": 33,
+        "defect_rate": 0.0261
+      },
+      {
+        "prod_date": "2021-10-02",
+        "rows": 1270,
+        "defects": 32,
+        "defect_rate": 0.0252
+      },
+      {
+        "prod_date": "2021-10-03",
+        "rows": 1174,
+        "defects": 43,
+        "defect_rate": 0.0366
+      },
+      {
+        "prod_date": "2021-10-04",
+        "rows": 556,
+        "defects": 27,
+        "defect_rate": 0.0486
+      },
+      {
+        "prod_date": "2021-10-05",
+        "rows": 1152,
+        "defects": 56,
+        "defect_rate": 0.0486
+      },
+      {
+        "prod_date": "2021-10-06",
+        "rows": 695,
+        "defects": 27,
+        "defect_rate": 0.0388
+      },
+      {
+        "prod_date": "2021-10-07",
+        "rows": 575,
+        "defects": 38,
+        "defect_rate": 0.0661
+      },
+      {
+        "prod_date": "2021-10-08",
+        "rows": 606,
+        "defects": 36,
+        "defect_rate": 0.0594
+      },
+      {
+        "prod_date": "2021-10-09",
+        "rows": 597,
+        "defects": 24,
+        "defect_rate": 0.0402
+      },
+      {
+        "prod_date": "2021-10-10",
+        "rows": 193,
+        "defects": 2,
+        "defect_rate": 0.0104
+      },
+      {
+        "prod_date": "2021-10-11",
+        "rows": 75,
+        "defects": 18,
+        "defect_rate": 0.24
+      }
+    ]
+  }
+}

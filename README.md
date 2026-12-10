@@ -1,6 +1,6 @@
 # 주조 공정 불량 예측 (KAMP 주조 공정최적화 AI 데이터셋)
 
-KAMP의 주조 공정 데이터(샷 1회가 1행)로 샷 단위 불량을 예측하고, 불량과 함께 움직이는 공정 변수를 찾는 프로젝트다. 지금은 0단계(환경 준비와 원본 확인)까지 되어 있다.
+KAMP의 주조 공정 데이터(샷 1회가 1행)로 샷 단위 불량을 예측하고, 불량과 함께 움직이는 공정 변수를 찾는 프로젝트다. 지금은 1단계(EDA, 데이터 사전, 문제 정의)까지 되어 있다. 열 설명은 `docs/data_dictionary.md`, 분할·지표·0 값 처리 방향은 `docs/problem_definition.md`에 있다.
 
 작업은 0~7단계로 나눠 한다. 문서에 나오는 단계 번호는 이 표의 번호다.
 
@@ -38,3 +38,7 @@ py -3.13 -m venv .venv
 ## 출처
 
 중소벤처기업부, Korea AI Manufacturing Platform(KAMP), 주조 공정최적화 AI 데이터셋, 스마트제조혁신추진단(㈜인터엑스), 2022.12.23., www.kamp-ai.kr
+
+Ministry of SMEs and Startups., and KAIST(Korea Advanced Institute of Science and Technology). (2022, December 23). Casting process optimization AI dataset. Korea AI Manufacturing Platform(KAMP). https://www.kamp-ai.kr/
+
+국문·영문 출처 표기는 KAMP 가이드북 p.1의 양식을 따랐다.

@@ -27,3 +27,10 @@
 ## 2026-12-10 원본 줄바꿈
 
 원본은 CRLF 줄바꿈이다(CR 73,613개, LF 73,613개, 모두 CRLF). 처음에는 Git Bash grep으로 세어 LF로 봤는데, `check_raw.py`가 바이트로 다시 세어 CRLF임을 찾았다. 파일 크기 8,586,965바이트는 처음부터 CRLF 기준 값이었다.
+
+## 2026-12-10 1단계 EDA
+
+- 검증 구간은 학습 구간(라벨 있는 61,894행, `row_no` 순)에 `TimeSeriesSplit(n_splits=5)`(gap 0)를 쓴 마지막 겹으로 두었다. n_splits는 따로 정하지 않고 scikit-learn 기본값 5를 썼다. 호스트 `.venv`에는 모델 패키지를 넣지 않아서(모델 학습은 4단계 컨테이너에서 한다) 같은 식으로 계산했다(검증 10,315행, row_no 51,581~61,895). 4단계에서 실제 클래스 출력과 맞춰 본다.
+- 노트북 불량률 구간은 학습 구간 `prod_date` 50개를 다시 뽑는 묶음 부트스트랩(B=2000, seed 20261208)이다. seed 1~5로 바꿔도 구간 끝이 0.8%p 안에서 움직였다(`reports/eda_numbers.json` `production_count_bins_seed_spread_pp`).
+- 노트북 집계 숫자는 `reports/eda_numbers.json`에 쓴다. 샷 단위 값이 없어 커밋한다. 샷 하나가 점 하나인 그림은 `reports/figures/private/`(gitignore)에 둔다.
+- 0 값 처리 방향과 비용비 후보는 `docs/problem_definition.md` 6·7절에 적었다. 아직 확정한 것은 아니다.

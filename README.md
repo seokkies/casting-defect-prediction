@@ -77,6 +77,7 @@ docker compose up -d --wait timescaledb
 $RUN python scripts/load_raw.py data/raw/Investment_Casting.csv   # raw 73,611행 + quarantine 1행
 $RUN dbt build --project-dir dbt --profiles-dir dbt              # 모델과 테스트
 $RUN python scripts/run_sql.py                                   # sql/*.sql → reports/sql/*.csv
+$RUN python scripts/bootstrap_sql_compare.py                      # 날짜 묶음 부트스트랩 → reports/bootstrap_compare.csv
 $RUN python tableau/export_extracts.py                           # → tableau/extracts/*.csv
 $RUN pytest -q
 ```
@@ -109,7 +110,7 @@ $RUN pytest -q
 - 03의 변화량은 `x(t-1) - x(t-5)`다. 행이 한 줄씩 번갈아 다른 흐름처럼 바뀌는 날이 많아서(`docs/problem_definition.md` 6절) 같은 흐름끼리 빼려고 홀수 거리끼리 뺐다. dbt 롤링 피처의 변화량 `x(t-1) - x(t-2)`와는 다르다.
 - 02는 같은 값을 가진 샷을 한 구간에 모았다. 값 종류가 적은 변수(주입 압력 7구간, 냉각수 온도 8구간, 용융온도 8구간, 형체력 6구간)는 구간 수가 10보다 적고 구간마다 샷 수가 다르다.
 - 01a와 01b는 같은 샷을 다른 시간 기준으로 묶은 것이다. 날짜 라벨과 시각 열이 서로 맞지 않아서(`docs/decisions.md` 시간 열) 재구성 시각으로 묶으면 하루에 날짜 라벨 여러 개가 섞이고 날짜별 차이가 평평해진다. 일별 집계와 분할은 날짜 라벨로 한다.
-- Wilson 구간은 샷을 서로 독립으로 보고 낸 구간이다. 실제로는 같은 날, 이웃한 샷끼리 묶여 있어 구간이 좁게 나온다. 위 표의 "높다"에 해당하는 다섯 비교(주입 압력·냉각수 온도 최하위 대 나머지, 하금형온도 1 최하위 대 최상위, 용탕량 최상위 대 결측, 샷 순번 501~1,000 대 101~200)는 학습 구간 날짜 50개를 다시 뽑는 묶음 부트스트랩(B=2000)으로도 불량률 차이의 95% 구간이 0을 포함하지 않았다. 다만 구간 폭은 Wilson보다 넓다. 주입 압력 최하위 구간은 Wilson 23.8~25.9%, 묶음 부트스트랩 18.4~36.2%였다(콘솔 출력).
+- Wilson 구간은 샷을 서로 독립으로 보고 낸 구간이다. 실제로는 같은 날, 이웃한 샷끼리 묶여 있어 구간이 좁게 나온다. 위 표의 "높다"에 해당하는 다섯 비교(주입 압력·냉각수 온도 최하위 대 나머지, 하금형온도 1 최하위 대 최상위, 용탕량 최상위 대 결측, 샷 순번 501~1,000 대 101~200)는 학습 구간 날짜 50개를 다시 뽑는 묶음 부트스트랩(B=2000)으로도 불량률 차이의 95% 구간이 0을 포함하지 않았다. 다만 구간 폭은 Wilson보다 넓다. 주입 압력 최하위 구간은 Wilson 23.8~25.9%, 묶음 부트스트랩 18.4~36.2%였다(`reports/bootstrap_compare.csv`, `scripts/bootstrap_sql_compare.py`).
 
 ### Tableau
 

@@ -95,3 +95,15 @@
 ```sql
 select decompress_chunk(c, true) from show_chunks('raw.shot_readings') c;
 ```
+
+## 2026-12-11 3단계 SQL 분석
+
+- 패키지·이미지는 늘리지 않았다. Wilson 구간은 `scripts/run_sql.py`에 식을 직접 썼다(z = 1.959964). 이미지 태그 `kamp-pipeline:stage2`를 그대로 쓴다.
+- 쿼리는 mart(`mart.fct_daily_defect`, `mart.fct_shot_features`)만 읽는다. 학습 구간 조건은 `prod_date < date '2021-09-28'`이고 02~04에만 건다.
+- 01a 7일 이동 불량률은 달력 7일 창(`range between interval '6 days' preceding and current row`)의 불량 수 합 / 샷 수 합이다. 날짜 라벨이 빠진 날이 있어 행 7개 창을 쓰지 않았다.
+- 01b는 `time_bucket('1 day', shot_ts, 'Asia/Seoul')`로 서울 자정에 끊는다.
+- 02 변수는 stg_shots의 공정 변수 15개 전부다. `NTILE(10)`은 같은 값을 row_no 순으로 다른 구간에 나눠 넣어 구간 차이에 시간 차이가 섞이므로, 같은 값의 샷은 그 값이 처음 걸린 구간(가장 낮은 번호)으로 모았다. 그래서 값 종류가 적은 변수는 구간이 10개보다 적다. NULL은 `decile 0`, `bin = 'missing'`.
+- 03 변화량은 `x(t-1) - x(t-5)`로 정했다. 행이 번갈아 바뀌는 날이 많아(`docs/problem_definition.md` 6절) 홀수 거리끼리 빼야 같은 흐름 안의 변화가 된다. 직전 5샷이 모두 양품인 샷끼리 비교한 열(`*_after_5_good`)을 같이 낸다. 불량이 연달아 나오는 효과를 떼어 보려는 것이다. dbt 롤링 피처의 변화량은 `docs/problem_definition.md` 6절 (a) 정의(`x(t-1) - x(t-2)`)대로 두고, 4단계에서 롤링 피처가 PR-AUC를 올리는지로 거른다.
+- 04 구간 경계는 1단계 노트북과 같게 했다. 샷 수·불량 수가 `reports/eda_numbers.json` `production_count_bins_train`과 구간마다 같다.
+- `tableau/export_extracts.py`는 같은 SQL 파일을 다시 돌려 `reports/sql`과 같은 숫자를 낸다. CSV는 UTF-8 BOM을 붙여 쓴다.
+- Wilson 구간은 샷을 독립으로 본다. 주요 비교 다섯 개는 날짜 묶음 부트스트랩(B=2000, seed 20261209)으로도 차이 구간이 0을 포함하지 않았지만 구간은 더 넓었다(주입 압력 최하위 구간 Wilson 23.8~25.9%, 부트스트랩 18.4~36.2%). 이 검증 스크립트는 저장소에 넣지 않았고 숫자 출처는 콘솔 출력이다.

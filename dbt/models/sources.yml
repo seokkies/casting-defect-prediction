@@ -1,0 +1,9 @@
+version: 2
+
+sources:
+  - name: raw
+    # ci 타깃은 합성 CSV를 적재한 ci_raw를 읽는다(원본이 든 테이블과 섞이지 않게)
+    schema: "{{ 'ci_raw' if target.name == 'ci' else 'raw' }}"
+    tables:
+      - name: shot_readings
+      - name: shot_stream

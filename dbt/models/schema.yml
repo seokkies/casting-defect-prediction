@@ -1,0 +1,35 @@
+version: 2
+
+models:
+  - name: stg_shots
+    columns:
+      - name: row_no
+        data_tests: [not_null, unique]
+      - name: shot_ts
+        data_tests: [not_null]
+      - name: is_defect
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+                quote: false
+
+  - name: fct_shot_features
+    columns:
+      - name: row_no
+        data_tests: [not_null, unique]
+      - name: shot_ts
+        data_tests: [not_null]
+      - name: is_defect
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [0, 1]
+                quote: false
+
+  - name: fct_daily_defect
+    columns:
+      - name: prod_date
+        data_tests: [not_null, unique]

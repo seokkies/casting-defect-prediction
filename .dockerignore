@@ -1,0 +1,3 @@
+# 이미지에는 패키지 목록만 넣는다. 코드는 실행 때 /app에 바인드 마운트한다
+*
+!requirements-pipeline.txt

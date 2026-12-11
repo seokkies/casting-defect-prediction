@@ -1,0 +1,38 @@
+name: kamp
+
+services:
+  timescaledb:
+    image: timescale/timescaledb:2.32.2-pg17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER 값을 .env에 넣어야 한다}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD 값을 .env에 넣어야 한다}
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB 값을 .env에 넣어야 한다}
+    ports:
+      - "127.0.0.1:${PG_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # 파일 하나만 올린다. 폴더째 올리면 이미지에 든 TimescaleDB 초기화 스크립트가 가려진다
+      - ./db/init/01_schemas.sql:/docker-entrypoint-initdb.d/01_schemas.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  pipeline:
+    build:
+      context: .
+      dockerfile: docker/pipeline.Dockerfile
+    image: kamp-pipeline:stage2
+    profiles: ["tools"]
+    working_dir: /app
+    volumes:
+      - .:/app
+    env_file: .env
+    environment:
+      POSTGRES_HOST: timescaledb
+      POSTGRES_PORT: "5432"
+
+volumes:
+  pgdata:

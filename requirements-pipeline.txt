@@ -1,0 +1,8 @@
+# pipeline 컨테이너(Python 3.11) 전용. 설치 시점 안정판으로 고정
+# 2단계에 쓰는 것만 넣었다. 학습·API·MQTT 패키지는 해당 단계에서 추가한다
+pandas==3.1.2
+pandera==0.36.0
+psycopg[binary]==3.3.10
+dbt-core==1.12.8
+dbt-postgres==1.11.0
+pytest==9.2.0

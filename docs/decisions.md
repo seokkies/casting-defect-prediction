@@ -44,3 +44,54 @@
 - mold_temperature(용융온도) 0: NULL로 바꾼다(7.4 b).
 - mechanical_strength(형체력) 0: 그대로 둔다(7.5 a). 누수 여부는 4단계에서 이 열을 넣은 모델과 뺀 모델을 같이 보고 판단한다.
 - 라벨 결측 1행(row_no 925): 적재 때 `raw.quarantine`으로 보낸다(7.6 a).
+
+## 2026-12-11 롤링 창 (2단계)
+
+`docs/problem_definition.md` 6절의 (a)로 정했다. 행이 번갈아 바뀌는 현상이 있지만 흐름별 창은 쓰지 않고 직전 5행(`ROWS BETWEEN 5 PRECEDING AND 1 PRECEDING`, 변화량 `x(t-1) - x(t-2)`)을 쓴다. 흐름별 창은 번갈아 바뀌지 않는 날에 엉뚱한 행을 묶는데, 그런 여섯 날짜 중 다섯(2021-10-07~10-11)이 시험 구간이다.
+
+## 2026-12-11 2단계 이미지와 패키지 버전
+
+설치할 때 Docker Hub와 pip가 준 최신 안정판으로 고정했다.
+
+| 대상 | 버전 | 비고 |
+|---|---|---|
+| `timescale/timescaledb` | `2.32.2-pg17` | PostgreSQL 17.12, TimescaleDB 2.32.2. 압축을 쓰므로 `-oss`가 아닌 판. pg18 판도 있었지만 나온 지 더 오래된 17을 골랐다 |
+| `python` (pipeline 기반 이미지) | `3.11.18-slim-trixie` | |
+| pandas | 3.1.2 | 호스트 `.venv`와 같은 판 |
+| pandera | 0.36.0 | `import pandera.pandas` |
+| psycopg[binary] | 3.3.10 | |
+| dbt-core | 1.12.8 | dbt v1 계열. `dbt --version`이 "v2가 새 설치의 기본"이라고 안내하지만 dbt-postgres 어댑터 구성을 그대로 쓰려고 v1을 골랐다 |
+| dbt-postgres | 1.11.0 | dbt-adapters 1.25.0, psycopg2-binary 2.9.13이 함께 깔린다 |
+| pytest | 9.2.0 | |
+
+`requirements-pipeline.txt`에는 2단계에 쓰는 것만 넣었다. scikit-learn·lightgbm·mlflow 등은 쓰는 단계에서 추가하고 같은 방식으로 고정한다.
+
+## 2026-12-11 dbt 스키마 이름
+
+`dbt/macros/generate_schema_name.sql`이 dbt 기본(`<타깃 스키마>_<이름>`) 대신 이름을 그대로 쓰게 한다. 실제 스키마는 다음과 같다.
+
+| 타깃 | 읽는 곳 | staging | intermediate | mart |
+|---|---|---|---|---|
+| `dev`(기본) | `raw` | `staging` | `intermediate` | `mart` |
+| `ci` | `ci_raw` | `ci_staging` | `ci_intermediate` | `ci_mart` |
+
+그래서 mart 테이블 이름은 `mart.fct_shot_features`, `mart.fct_daily_defect`다.
+
+`stg_shots`에서 바꾼 이름: `facility_cycletime` → `facility_cycle_time`, `production_cycletime` → `production_cycle_time`, `passorfail` → `is_defect`. 원본의 `timestamp`·`date` 열은 `prod_date`·`clock_time`과 같은 값이라 staging에서 뺐고, 상수 열 top_temp4·bottom_temp4도 뺐다.
+
+## 2026-12-11 raw.shot_readings 압축
+
+2단계의 다른 작업을 모두 마친 뒤 `db/migrations/001_compress_shot_readings.sql`로 압축을 걸었다(`compress_orderby = 'row_no'`, segmentby 없음, `add_compression_policy` 7일). 정책 작업(job 1000)을 `call run_job(1000)`으로 바로 돌려 쟀다.
+
+| | `hypertable_size` | 청크 |
+|---|---|---|
+| 압축 전 | 24,813,568바이트(24 MB) | 15개 |
+| 압축 뒤 | 4,874,240바이트(4,760 kB) | 15개 모두 압축 |
+
+`hypertable_compression_stats` 기준으로는 24,788,992 → 4,481,024바이트다. 압축 뒤 `select count(*) from raw.shot_readings`는 73611 그대로다(출처: 콘솔 출력).
+
+원본을 다시 적재해야 하면 먼저 푼다.
+
+```sql
+select decompress_chunk(c, true) from show_chunks('raw.shot_readings') c;
+```

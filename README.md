@@ -1,6 +1,6 @@
 # 주조 공정 불량 예측 (KAMP 주조 공정최적화 AI 데이터셋)
 
-KAMP의 주조 공정 데이터(샷 1회가 1행)로 샷 단위 불량을 예측하고, 불량과 함께 움직이는 공정 변수를 찾는 프로젝트다. 지금은 1단계(EDA, 데이터 사전, 문제 정의)까지 되어 있다. 열 설명은 `docs/data_dictionary.md`, 분할·지표·결측·0 값 처리는 `docs/problem_definition.md`에 있다.
+KAMP의 주조 공정 데이터(샷 1회가 1행)로 샷 단위 불량을 예측하고, 불량과 함께 움직이는 공정 변수를 찾는 프로젝트다. 지금은 2단계(Pandera 검사, TimescaleDB 적재, dbt 모델)까지 되어 있다. 열 설명은 `docs/data_dictionary.md`, 분할·지표·결측·0 값 처리는 `docs/problem_definition.md`에 있다.
 
 작업은 0~7단계로 나눠 한다. 문서에 나오는 단계 번호는 이 표의 번호다.
 

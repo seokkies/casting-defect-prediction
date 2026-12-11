@@ -1,0 +1,28 @@
+name: kamp
+version: "1.0.0"
+config-version: 2
+profile: kamp
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: target
+clean-targets: ["target", "logs"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+vars:
+  rolling_n: 5   # 직전 5샷(docs/decisions.md 롤링 창)
+
+models:
+  kamp:
+    staging:
+      +schema: staging
+      +materialized: view
+    intermediate:
+      +schema: intermediate
+      +materialized: view
+    mart:
+      +schema: mart
+      +materialized: table

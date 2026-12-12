@@ -1,0 +1,16 @@
+variable,shap_mean_abs_sum,sql_defect_rate_range,shap_rank,sql_rank,note
+sleeve_temperature,1.17628,0.106377,1,9,
+top_temp1,0.687215,0.115685,2,8,
+bottom_temp2,0.350646,0.224987,3,2,
+injection_pressure,0.342372,0.237017,4,1,
+bottom_temp1,0.319015,0.177508,5,5,
+molten_capacity,0.257193,0.0550145,6,12,
+mold_temperature,0.199936,0.0244824,7,13,
+top_temp2,0.188357,0.164777,8,6,
+mechanical_strength,0.186088,0.055957,9,11,
+biscuit_thickness,0.182275,0.0561456,10,10,
+cooling_water_temp,0.134514,0.193523,11,4,
+facility_cycle_time,0.0697476,0.0208611,12,14,
+production_cycle_time,0.0606437,0.0148191,13,15,
+bottom_temp3,,0.224987,,2,중복 열이라 모델 피처에서 뺌
+top_temp3,,0.164777,,6,중복 열이라 모델 피처에서 뺌

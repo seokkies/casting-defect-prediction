@@ -1,0 +1,4 @@
+model,baseline,pr_auc_diff,ci_low,ci_high
+LightGBM,B1,0.049913,0.0165983,0.0797523
+LightGBM,B2,0.115834,0.0821444,0.158969
+LightGBM,B3,0.0948124,0.0692027,0.132801

@@ -107,3 +107,44 @@ select decompress_chunk(c, true) from show_chunks('raw.shot_readings') c;
 - 04 구간 경계는 1단계 노트북과 같게 했다. 샷 수·불량 수가 `reports/eda_numbers.json` `production_count_bins_train`과 구간마다 같다.
 - `tableau/export_extracts.py`는 같은 SQL 파일을 다시 돌려 `reports/sql`과 같은 숫자를 낸다. CSV는 UTF-8 BOM을 붙여 쓴다.
 - Wilson 구간은 샷을 독립으로 본다. 주요 비교 다섯 개는 날짜 묶음 부트스트랩(B=2000, seed 20261209)으로도 차이 구간이 0을 포함하지 않았지만 구간은 더 넓었다(주입 압력 최하위 구간 Wilson 23.8~25.9%, 부트스트랩 18.4~36.2%). 스크립트는 `scripts/bootstrap_sql_compare.py`, 결과는 `reports/bootstrap_compare.csv`(집계만)다. `reports/sql`에는 쿼리 결과 CSV만 둔다(쿼리 수 = CSV 수).
+
+## 2026-12-12 4단계 패키지·이미지 버전
+
+| 대상 | 버전 | 비고 |
+|---|---|---|
+| pandas (pipeline) | 3.0.6 | 3.1.2에서 낮췄다. evidently 0.7.23(7단계)이 pandas 3.1.0부터 빠진 `infer_dtype_from_object`를 import해서 `import evidently`가 실패한다(evidently 이슈 #1974, 수정 PR #1978 미병합). 3.0.6은 3.0 계열 마지막 판이다. 호스트 `.venv`는 3.1.2 그대로라 두 환경의 pandas가 다르다 |
+| numpy / scipy | 2.4.6 / 1.17.1 | Python 3.11에서 받을 수 있는 마지막 판(다음 판부터 3.12 이상) |
+| scikit-learn | 1.9.1 | |
+| lightgbm | 4.7.0 | |
+| optuna | 5.1.0 | 5.0부터 TPESampler multivariate가 기본이다 |
+| shap | 0.51.0 | 0.52부터 Python 3.12 이상. nullable dtype을 못 받아 피처를 float64로 넘긴다 |
+| mlflow | 3.18.0 | pipeline과 mlflow 서버가 같은 판 |
+| matplotlib | 3.11.2 | 호스트와 같은 판. 컨테이너에 한글 글꼴이 없어 4단계 그림 글자는 영어다 |
+| psycopg2-binary (mlflow 서버) | 2.9.13 | |
+| 이미지 | `kamp-pipeline:stage4`, `kamp-mlflow:stage4` | 둘 다 `python:3.11.18-slim-trixie` 기반. `kamp-pipeline:stage2` 이미지는 지우지 않고 남겨 두었다 |
+
+pandas를 낮춘 뒤 확인한 것: `pip check` 문제 없음, 기존 `pytest` 33개 통과, `dbt build`(dev·ci) PASS=18 ERROR=0, `run_sql.py`·`export_extracts.py`를 다시 돌려 `reports/sql`·`tableau/extracts` CSV가 바이트 단위로 같다(git diff 없음).
+
+## 2026-12-12 MLflow 서버
+
+- `docker/mlflow.Dockerfile`, compose 서비스 `mlflow`. 메타데이터는 timescaledb의 `mlflow` DB(2단계 초기화 SQL이 만든 것), 모델 파일은 `mlflow-artifacts` 볼륨(`/mlartifacts`)에 두고 `--serve-artifacts`로 HTTP로 주고받는다. `--workers 1`(메모리 8GB).
+- 접속 비밀번호는 URI에 넣지 않고 `PGUSER`·`PGPASSWORD` 환경변수로 넘긴다. URI는 `postgresql+psycopg2://timescaledb:5432/mlflow`다. 드라이버를 적지 않으면 SQLAlchemy 2.1이 psycopg(3)를 찾다가 서버가 죽는다(처음 띄울 때 실제로 그랬다).
+- MLflow 3.18은 Host 헤더를 검사한다. `--allowed-hosts`에 `mlflow:5000,mlflow:*,localhost:*,127.0.0.1:*,localhost,127.0.0.1`을 준다. 값을 주면 기본 목록(localhost·사설 IP)이 대체되므로 localhost를 다시 적었다. pipeline 컨테이너에서 `http://mlflow:5000/api/2.0/mlflow/experiments/search`가 200을 돌려주는 것을 확인했다. `/health`는 이 검사에서 빠지므로 healthcheck 통과만으로는 확인이 안 된다.
+- 서버 컨테이너가 떠 있는 동안 메모리를 약 1.95GiB 쓴다(`docker stats`, 학습 중). 7단계 메모리 점검 때 같이 본다.
+
+## 2026-12-12 4단계 학습 설계
+
+- 분할: `training/data.py`가 scikit-learn `TimeSeriesSplit(n_splits=5)`의 마지막 겹을 검증 구간으로 쓴다. 실제 클래스 출력이 1단계에서 손으로 계산한 값과 같다(검증 row_no 51,581~61,895, 10,315행, 2021-09-19~09-27). `train.py`가 이 값을 assert로 확인하고 MLflow 파라미터로 남긴다.
+- 피처: 현재 샷 공정 변수 13개(15개에서 중복 열 top_temp3·bottom_temp3을 뺌), `production_count`, `molten_capacity_missing`, 롤링 피처(13개 변수 x 평균·표준편차·변화량 = 39개). 중복 열을 뺀 근거는 `docs/problem_definition.md` 5절에 있다. 상수 열·시간·번호 열은 mart에 없거나 피처에서 뺀다.
+- 형체력(mechanical_strength)을 "뺀" 묶음은 현재 값과 롤링 피처를 모두 뺀다. 측정 시점을 모르는 열을 통째로 뺐을 때를 보려는 것이다.
+- 피처 묶음 넷(롤링 포함·제외 x 형체력 포함·제외)을 같은 탐색 공간·같은 시행 수로 따로 튜닝한다. 고르는 규칙은 결과를 보기 전에 코드에 적었다. 롤링은 형체력 포함 쌍의 학습 구간 CV PR-AUC(고른 설정을 seed 1~5로 다시 돌린 평균)가 더 높으면 넣는다. 형체력은 고른 롤링 설정에서 검증 구간 PR-AUC(seed 1~5 평균)가 더 높으면 넣는다. 검증 구간은 CV의 마지막 겹이기도 해서 두 기준은 서로 독립이 아니다.
+- 튜닝: 조기 종료를 쓰지 않고 나무 수도 탐색한다. 불균형은 `scale_pos_weight`(1~25, 로그)로 탐색한다. TPESampler seed 20261209. 시행 수는 `N_TRIALS`(기본 25). 처음 기본값을 50으로 잡았다가 시험 실행(N_TRIALS=2)에서 시행 하나가 10~20초 걸려 4개 묶음 x 50회가 한 시간을 넘길 것으로 보고 25로 줄였다.
+- 기준선은 고른 피처 묶음과 같은 피처를 쓴다. B1은 학습 행 중앙값 대치 + 표준화 + `class_weight="balanced"`, B2는 `class_weight="balanced"` 의사결정나무로 깊이 3·4·6·8·12 중 학습 구간 CV PR-AUC가 가장 높은 것을 쓴다, B3은 학습 행의 양품으로 대치·표준화·PCA(분산 90%)를 적합하고 재구성 오차를 점수로 쓴다.
+- 임계값: 비용비 1·5·10·20·50마다 검증 구간 앞까지만 학습한 모델의 검증 예측에서 비용(놓친 불량 x 비용비 + 오경보)이 가장 낮은 확률을 고른다. 같은 비용이면 높은 임계값. 기준값은 비용비 10이다(2026-12-12 결정). 나머지 후보는 비교용으로 곡선과 표에 남긴다. MLflow 최종 실행과 모델 버전 태그 `cost_ratio`에는 "비용비 10(시험 결과를 보기 전에 정함)"이라고 적었다. 임계값을 정한 모델(학습 구간 앞부분)과 시험 구간을 채점하는 최종 모델(학습 구간 전체)은 다르므로, 확률의 눈금이 조금 달라질 수 있다. 이 순서는 `docs/problem_definition.md` 3절에 적은 대로다.
+- 시험 구간 평가의 구간은 시험 구간 날짜 14개를 다시 뽑는 묶음 부트스트랩(B=2000, seed 20261209)이다. 날짜가 14개뿐이라 구간이 넓다.
+- SHAP은 최종 모델의 시험 구간 예측(라벨을 쓰지 않음)에 TreeExplainer를 쓴 로그 오즈 값이다. 3단계와 대조할 때는 변수별로 현재 값과 롤링 피처의 평균 |SHAP|을 더한다. SQL 쪽 순위는 `02_defect_by_decile.csv`의 구간별 불량률 최대 - 최소(결측 구간 제외)다.
+- 시험 구간 샷별 예측은 `data/processed/test_predictions.csv`(gitignore)에 쓰고, `tableau/export_extracts.py`가 날짜 라벨별로 묶어 `pred_vs_actual_daily.csv`를 만든다.
+
+## 2026-12-12 롤링 피처 파이썬 구현과 패리티
+
+`features/rolling.py`는 직전 n행을 열로 펼쳐 창마다 평균을 먼저 구하고 편차 제곱합을 더한다(두 번 계산). pandas `rolling().std()`는 값을 더하고 빼며 갱신해서 창 값이 모두 같을 때 SQL `stddev_samp`(0)와 어긋난다. 실데이터 73,611행 x 45개 롤링 열로 dbt mart와 비교하면 `rolling().std()`는 최대 5.3e-5, `rolling.py`는 최대 4.5e-13 차이였고 NULL 위치는 모두 같았다(콘솔 출력). 테스트 기준(소수 6자리)은 그대로 두었다.

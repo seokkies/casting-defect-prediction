@@ -1,0 +1,5 @@
+config,rolling,mechanical_strength,n_features,cv_pr_auc_best_trial,cv_fold_scores_best_trial,cv_pr_auc_seed_mean,cv_pr_auc_seed_min,cv_pr_auc_seed_max,valid_pr_auc_seed_mean,valid_pr_auc_seed_min,valid_pr_auc_seed_max,valid_b0,tune_seconds,test_pr_auc,test_b0,chosen
+roll_mech,True,True,54,0.832273,"[0.9107, 0.6814, 0.9117, 0.7728, 0.8848]",0.828407,0.826057,0.83006,0.884319,0.883618,0.884898,0.0430441,493.2,0.855379,0.0402833,False
+noroll_mech,False,True,15,0.838318,"[0.9165, 0.7066, 0.9102, 0.7677, 0.8906]",0.838897,0.836457,0.841294,0.895178,0.892848,0.897074,0.0430441,256.9,0.83901,0.0402833,True
+roll_nomech,True,False,50,0.832782,"[0.9119, 0.6991, 0.9121, 0.7667, 0.8742]",0.835105,0.833247,0.837301,0.876563,0.873539,0.880179,0.0430441,450.7,0.840846,0.0402833,False
+noroll_nomech,False,False,14,0.833832,"[0.9161, 0.6959, 0.9056, 0.766, 0.8856]",0.835416,0.835042,0.836033,0.887648,0.885664,0.889823,0.0430441,235.3,0.832449,0.0402833,False

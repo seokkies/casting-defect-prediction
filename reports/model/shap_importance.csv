@@ -1,0 +1,16 @@
+feature,mean_abs_shap,variable
+sleeve_temperature,1.17628,sleeve_temperature
+top_temp1,0.687215,top_temp1
+bottom_temp2,0.350646,bottom_temp2
+injection_pressure,0.342372,injection_pressure
+bottom_temp1,0.319015,bottom_temp1
+molten_capacity,0.257193,molten_capacity
+mold_temperature,0.199936,mold_temperature
+production_count,0.193459,production_count
+top_temp2,0.188357,top_temp2
+mechanical_strength,0.186088,mechanical_strength
+biscuit_thickness,0.182275,biscuit_thickness
+cooling_water_temp,0.134514,cooling_water_temp
+facility_cycle_time,0.0697476,facility_cycle_time
+production_cycle_time,0.0606437,production_cycle_time
+molten_capacity_missing,0.0220786,molten_capacity_missing

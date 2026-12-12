@@ -1,14 +1,15 @@
 # Tableau 대시보드 명세
 
-`tableau/extracts/`의 집계 CSV 세 개로 만드는 품질·불량 분석 대시보드다. Tableau Desktop 기준으로 적었고, 메뉴 이름은 한국어 화면 기준이다(영어 화면이면 괄호 안 이름).
+`tableau/extracts/`의 집계 CSV 네 개로 만드는 품질·불량 분석 대시보드다. Tableau Desktop 기준으로 적었고, 메뉴 이름은 한국어 화면 기준이다(영어 화면이면 괄호 안 이름).
 
-CSV는 `python tableau/export_extracts.py`가 mart에서 다시 뽑는다. 숫자는 `reports/sql/`의 같은 이름 쿼리 결과와 같다. 샷 한 번이 한 행인 파일은 없다.
+CSV는 `python tableau/export_extracts.py`가 만든다. 앞의 세 파일은 mart에서 다시 뽑고, 숫자는 `reports/sql/`의 같은 이름 쿼리 결과와 같다. 넷째 파일은 4단계 학습이 남긴 시험 구간 샷별 예측(`data/processed/test_predictions.csv`, 커밋하지 않는다)을 날짜 라벨별로 묶는다. 샷 한 번이 한 행인 파일은 없다.
 
 | 파일 | 행 | 기간 | 한 행 | 같은 숫자가 있는 곳 |
 |---|---|---|---|---|
 | `daily_defect.csv` | 64 | 전체(학습 50개 날짜 + 시험 14개 날짜) | 날짜 라벨(`prod_date`) 하나 | `reports/sql/01a_defect_by_prod_date.csv` |
 | `decile_defect.csv` | 141 | 학습 구간만 | 변수 하나 × 값 구간 하나 | `reports/sql/02_defect_by_decile.csv` |
 | `count_position_defect.csv` | 8 | 학습 구간만 | `production_count` 구간 하나 | `reports/sql/04_defect_by_count_position.csv` |
+| `pred_vs_actual_daily.csv` | 14 | 시험 구간만(14개 날짜) | 날짜 라벨(`prod_date`) 하나 | `reports/model/metrics.csv`의 LightGBM 행(14개 날짜를 합한 값) |
 
 금형·설비별 비교 시트는 만들지 않는다. 파일에 라인 하나, 제품 하나뿐이라 나눌 단위가 없다.
 
@@ -22,8 +23,8 @@ Tableau Public 앱을 쓰는 경우 작업은 Tableau Public 웹(공개 프로�
 
 1. Tableau를 열고 왼쪽 "연결 > 파일에 연결 > 텍스트 파일(Text file)"에서 `tableau/extracts/daily_defect.csv`를 고른다.
 2. 데이터 원본 화면 오른쪽 아래 미리 보기에서 열 타입을 확인한다. `prod_date`는 날짜(달력 아이콘), `split`은 문자열(Abc), 나머지 숫자 열은 숫자(#)여야 한다. 날짜가 문자열로 잡히면 열 머리의 아이콘을 눌러 "날짜"로 바꾼다.
-3. 같은 화면 왼쪽 "연결" 옆 "추가"로 `decile_defect.csv`, `count_position_defect.csv`도 연결한다. 세 파일은 서로 조인하지 않는다. 각각 따로 데이터 원본으로 둔다(데이터 원본 화면 위쪽 캔버스에 하나씩만 올리고, 나머지는 "데이터 > 새 데이터 원본"으로 따로 만든다).
-4. 세 원본 모두 `defect_rate`, `roll7_defect_rate`, `ci_low`, `ci_high`의 기본 숫자 형식을 백분율 소수 1자리로 바꾼다(필드 우클릭 > 기본 속성 > 숫자 형식 > 백분율).
+3. 같은 화면 왼쪽 "연결" 옆 "추가"로 `decile_defect.csv`, `count_position_defect.csv`, `pred_vs_actual_daily.csv`도 연결한다. 네 파일은 서로 조인하지 않는다. 각각 따로 데이터 원본으로 둔다(데이터 원본 화면 위쪽 캔버스에 하나씩만 올리고, 나머지는 "데이터 > 새 데이터 원본"으로 따로 만든다).
+4. 네 원본 모두 `defect_rate`, `roll7_defect_rate`, `ci_low`, `ci_high`, `mean_probability`의 기본 숫자 형식을 백분율 소수 1자리로 바꾼다(필드 우클릭 > 기본 속성 > 숫자 형식 > 백분율).
 
 ## 1. 시트 "불량률 추이" (`daily_defect.csv`)
 
@@ -72,18 +73,25 @@ Tableau Public 앱을 쓰는 경우 작업은 Tableau Public 웹(공개 프로�
 
 읽을 때 주의: `production_count`가 1로 돌아가는 것이 실제 가동 재시작인지는 모른다. 오차 막대(Wilson 95% 구간)는 샷을 서로 독립으로 본 구간이라 실제보다 좁다(README '읽을 때 알아 둘 것' 참고).
 
-## 4. 시트 "예측 대 실제" (4단계 뒤)
+## 4. 시트 "예측 대 실제" (시험 구간)
 
-4단계에서 `tableau/extracts/pred_vs_actual_daily.csv`(날짜 라벨별 예측 불량 수 합과 실제 불량 수)를 추가한 뒤 만든다. 지금은 만들지 않는다. 계획: 열 `prod_date`(정확한 날짜, 연속), 행 실제 불량률 선과 예측 평균 확률 선(같은 단위라 측정값(Measure Values)으로 한 축에), 시험 구간만 필터.
+데이터: `tableau/extracts/pred_vs_actual_daily.csv`. 시험 구간(날짜 라벨 2021-09-28~10-11, 14개)만 들어 있다. 4단계 최종 모델(`reports/model/metrics.csv`의 LightGBM)의 예측을 날짜 라벨별로 묶은 것이다.
+
+필드: `prod_date`, `shots`, `defects`, `alarms`(비용비 10 임계값 이상인 샷 수), `alarms_on_defects`(경보가 난 불량 샷 수), `mean_probability`(평균 예측 확률), `defect_rate`(= defects / shots).
+
+1. 열 `prod_date`(정확한 날짜, 연속), 행 `측정값`(Measure Values)에 `defect_rate`와 `mean_probability`(평균) 두 개. 둘 다 비율이라 한 축에 둔다. 선 그래프.
+2. 막대로 비교하려면 새 시트에서 `defects`와 `alarms`를 나란히 둔다(같은 단위: 샷 수).
+3. 도구 설명에 `shots`, `defects`, `alarms`, `alarms_on_defects`.
+4. 제목: "시험 구간 날짜 라벨별 실제 불량률과 평균 예측 확률". 날짜가 14개뿐이라 날짜별 차이를 모델 성능의 추세로 읽지 않는다.
 
 ## 5. 대시보드
 
 1. 새 대시보드, 크기 "자동" 또는 고정 1200 × 900.
-2. 위에 "불량률 추이"를 가로 전체로, 아래 왼쪽 "변수 구간별 불량률"(넓게), 아래 오른쪽 "샷 순번 구간별 불량률"을 놓는다.
+2. 위에 "불량률 추이"를 가로 전체로, 아래 왼쪽 "변수 구간별 불량률"(넓게), 아래 오른쪽 "샷 순번 구간별 불량률"을 놓는다. "예측 대 실제"는 시험 구간만이라 대시보드에 넣지 않고 따로 둔다.
 3. 맨 위 텍스트 상자: "KAMP 주조 공정최적화 AI 데이터셋(다이캐스팅, 라인 1·제품 1). 아래 두 그림은 학습 구간(날짜 라벨 2021-09-27까지)만 썼다. 구간별 불량률은 불량과 함께 움직이는 정도이고 원인을 뜻하지 않는다."
 4. 맨 아래 텍스트 상자에 출처: `중소벤처기업부, Korea AI Manufacturing Platform(KAMP), 주조 공정최적화 AI 데이터셋, 스마트제조혁신추진단(㈜인터엑스), 2022.12.23., www.kamp-ai.kr`.
 5. 범례는 색 범례(불량률)와 `split` 범례만 남기고 크기 범례는 숨겨도 된다.
-6. 시트 사이 필터 연동은 하지 않는다(세 파일이 서로 다른 단위다).
+6. 시트 사이 필터 연동은 하지 않는다(대시보드의 세 시트가 서로 다른 단위다).
 
 ## Tableau Desktop에서 PostgreSQL에 직접 붙이는 경우
 

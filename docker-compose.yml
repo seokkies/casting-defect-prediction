@@ -20,11 +20,43 @@ services:
       retries: 20
       start_period: 20s
 
+  mlflow:
+    build:
+      context: .
+      dockerfile: docker/mlflow.Dockerfile
+    image: kamp-mlflow:stage4
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+    environment:
+      # 비밀번호를 URI·명령줄에 넣지 않으려고 libpq 환경변수로 넘긴다
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    # --allowed-hosts를 주면 기본 목록(localhost·사설 IP)이 대체되므로 localhost도 다시 적는다.
+    # 다른 컨테이너는 Host: mlflow:5000으로 부른다(없으면 403, /health만 통과)
+    # SQLAlchemy 2.1은 postgresql://의 기본 드라이버가 psycopg(3)라 psycopg2를 적는다
+    command: >
+      mlflow server
+      --backend-store-uri postgresql+psycopg2://timescaledb:5432/mlflow
+      --serve-artifacts --artifacts-destination /mlartifacts
+      --host 0.0.0.0 --port 5000 --workers 1
+      --allowed-hosts "mlflow:5000,mlflow:*,localhost:*,127.0.0.1:*,localhost,127.0.0.1"
+    ports:
+      - "127.0.0.1:${MLFLOW_PORT:-5000}:5000"
+    volumes:
+      - mlflow-artifacts:/mlartifacts
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
   pipeline:
     build:
       context: .
       dockerfile: docker/pipeline.Dockerfile
-    image: kamp-pipeline:stage2
+    image: kamp-pipeline:stage4
     profiles: ["tools"]
     working_dir: /app
     volumes:
@@ -33,6 +65,8 @@ services:
     environment:
       POSTGRES_HOST: timescaledb
       POSTGRES_PORT: "5432"
+      MLFLOW_TRACKING_URI: http://mlflow:5000
 
 volumes:
   pgdata:
+  mlflow-artifacts:

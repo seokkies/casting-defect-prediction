@@ -24,7 +24,8 @@ def test_no_shot_level_columns(path):
 
 
 def test_extract_files_present():
-    assert {p.name for p in EXTRACTS} >= {"daily_defect.csv", "decile_defect.csv", "count_position_defect.csv"}
+    assert {p.name for p in EXTRACTS} >= {
+        "daily_defect.csv", "decile_defect.csv", "count_position_defect.csv", "pred_vs_actual_daily.csv"}
 
 
 def test_daily_totals():
@@ -55,3 +56,12 @@ def test_wilson_columns_contain_rate():
         if {"shots", "defects"} <= set(df.columns):
             rate = df["defects"] / df["shots"]
             assert ((df["ci_low"] <= rate + 1e-6) & (rate <= df["ci_high"] + 1e-6)).all(), path.name
+
+
+def test_pred_vs_actual_daily_covers_test_period():
+    d = _read("pred_vs_actual_daily.csv")
+    # docs/data_check.json test_rows·test_defects·test_dates
+    assert (d["shots"].sum(), d["defects"].sum(), len(d)) == (11_717, 472, 14)
+    assert (d["prod_date"] >= "2021-09-28").all()
+    assert ((d["mean_probability"] >= 0) & (d["mean_probability"] <= 1)).all()
+    assert (d["alarms_on_defects"] <= d[["alarms", "defects"]].min(axis=1)).all()

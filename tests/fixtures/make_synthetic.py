@@ -3,9 +3,10 @@
 형식에서 맞춘 것: 날짜 라벨(timestamp), H:MM:SS 시각(date)과 0시 넘김, 라벨마다 1부터 다시 세는
 production_count, molten_capacity 일부 결측, 라벨과 수치 열 11개만 빈 행 하나, 상수 열 둘.
 
-사용: .venv/Scripts/python.exe tests/fixtures/make_synthetic.py   -> tests/fixtures/synthetic_shots.csv
+사용: .venv/Scripts/python.exe tests/fixtures/make_synthetic.py   -> tests/fixtures/synthetic_shots.csv, sample_shot.json
 """
 
+import json
 import sys
 from pathlib import Path
 
@@ -82,5 +83,20 @@ def write(path: Path = HERE / "synthetic_shots.csv") -> Path:
     return path
 
 
+def write_sample_shot(path: Path = HERE / "sample_shot.json", row_no: int = 1) -> Path:
+    """/predict 요청 예시. 합성 데이터의 한 행을 raw.shot_readings 열 이름으로, shot_ts는 ingest/timeline.py로 만든다."""
+    from features.staging import RAW_COLUMNS
+    from ingest.timeline import add_timeline
+
+    df = make()
+    df.columns = df.columns.str.lower()
+    r = add_timeline(df).loc[row_no - 1]
+    body = {"row_no": int(r["row_no"]), "shot_ts": r["shot_ts"].isoformat(),
+            **{c: (None if pd.isna(r[c]) else int(r[c]) if c == "production_count" else float(r[c])) for c in RAW_COLUMNS}}
+    path.write_text(json.dumps(body, indent=2) + "\n", encoding="utf-8", newline="\n")
+    return path
+
+
 if __name__ == "__main__":
     print(write())
+    print(write_sample_shot())

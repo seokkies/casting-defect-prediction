@@ -52,11 +52,39 @@ services:
       retries: 20
       start_period: 30s
 
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    image: kamp-api:stage5
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      mlflow:
+        condition: service_healthy
+    # .env 전체가 아니라 DB 접속에 필요한 값만 넘긴다
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_HOST: timescaledb
+      POSTGRES_PORT: "5432"
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    # 모델이 없거나 DB에 닿지 않으면 /health가 503이라 unhealthy가 된다
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
   pipeline:
     build:
       context: .
       dockerfile: docker/pipeline.Dockerfile
-    image: kamp-pipeline:stage4
+    image: kamp-pipeline:stage5
     profiles: ["tools"]
     working_dir: /app
     volumes:

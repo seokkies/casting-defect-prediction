@@ -148,3 +148,23 @@ pandas를 낮춘 뒤 확인한 것: `pip check` 문제 없음, 기존 `pytest` 3
 ## 2026-12-12 롤링 피처 파이썬 구현과 패리티
 
 `features/rolling.py`는 직전 n행을 열로 펼쳐 창마다 평균을 먼저 구하고 편차 제곱합을 더한다(두 번 계산). pandas `rolling().std()`는 값을 더하고 빼며 갱신해서 창 값이 모두 같을 때 SQL `stddev_samp`(0)와 어긋난다. 실데이터 73,611행 x 45개 롤링 열로 dbt mart와 비교하면 `rolling().std()`는 최대 5.3e-5, `rolling.py`는 최대 4.5e-13 차이였고 NULL 위치는 모두 같았다(콘솔 출력). 테스트 기준(소수 6자리)은 그대로 두었다.
+
+## 2026-12-12 5단계 API
+
+| 대상 | 버전 | 비고 |
+|---|---|---|
+| fastapi | 0.165.2 | pipeline 이미지에 mlflow 의존성으로 이미 같은 판이 깔려 있었다 |
+| uvicorn | 0.56.0 | 위와 같다 |
+| httpx | 0.29.0 | pipeline에만 넣었다(`TestClient`용) |
+| protobuf (api) | 6.33.6 | api만 따로 깔면 7.36.2가 들어온다. pipeline은 dbt-core가 7 미만을 요구해 6.33.6이라 api도 맞췄다 |
+| 이미지 | `kamp-api:stage5`, `kamp-pipeline:stage5` | 둘 다 `python:3.11.18-slim-trixie` 기반. `kamp-pipeline:stage4`는 지우지 않았다 |
+
+`api/requirements.txt`의 pandas·numpy·scipy·scikit-learn·lightgbm·shap·mlflow·psycopg는 `requirements-pipeline.txt`와 같은 판이다. 두 이미지의 `pip freeze`를 비교해 api에만 있는 판이 없는 것을 확인했다.
+
+- 요청 열 이름은 `raw.shot_readings`와 같게 했다. 6단계 수집기가 받은 행을 이름을 바꾸지 않고 넘길 수 있고, 롤링 피처를 DB에서 다시 읽을 때도 같은 변환(`features/staging.py`)을 쓴다. 중복 열 top_temp3·bottom_temp3과 상수 열은 모델 피처에 없어서 받지 않는다(보내면 무시).
+- 입력 검사는 적재 검사(`ingest/schema.py`)와 같은 기준이다. 수치 0 이상, null은 `molten_capacity`만. 여기에 `shot_ts` 시간대 필수, `row_no` 1 이상, 정수 열은 DB integer 범위를 더했다.
+- 시작할 때 별칭 `Production`이 가리키는 버전 번호를 먼저 정하고 그 버전의 모델, 실행의 `features.json`·`threshold.json`을 읽는다. 모델의 피처 순서가 `features.json`과 다르면 로딩을 실패로 본다. 실패해도 프로세스는 떠 있고 `/health`·`/predict`·`/model-version`이 503이다.
+- `/health`는 모델과 DB가 모두 될 때만 200이다. compose healthcheck가 이 경로를 쓴다. 예측 기록이 DB 오류로 실패하면 `/predict`도 503을 내고 응답을 돌려주지 않는다(기록 없이 예측만 나가는 일이 없게).
+- 롤링 분기는 아티팩트의 피처 목록에 `_roll_mean`·`_roll_std`·`_diff`로 끝나는 피처가 있을 때만 탄다. 지금 버전 1에는 없다. 분기는 `tests/test_api.py`가 합성 데이터의 롤링 모델과 가짜 저장소로 확인한다.
+- DB 접속은 요청마다 새로 연다. 한 사람이 시뮬레이터로 보내는 양이라 연결 풀은 넣지 않았다.
+- api 컨테이너는 `.env` 전체가 아니라 DB 접속 값만 받고, 이미지 안에서는 root가 아닌 사용자로 돈다. 메모리는 약 284MiB를 쓴다(`docker stats`, 예측 몇 건 뒤).

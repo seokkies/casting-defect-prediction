@@ -1,0 +1,14 @@
+# api 컨테이너(Python 3.11). 모델을 읽고 계산하는 패키지는 requirements-pipeline.txt와 같은 판으로 둔다
+pandas==3.0.6
+numpy==2.4.6
+scipy==1.17.1
+scikit-learn==1.9.1
+lightgbm==4.7.0
+shap==0.51.0
+mlflow==3.18.0
+psycopg[binary]==3.3.10
+# 5단계(2026-12-12). pipeline 이미지에 mlflow 의존성으로 이미 깔려 있던 판과 같다
+fastapi==0.165.2
+uvicorn==0.56.0
+# pipeline은 dbt-core가 protobuf<7을 요구해 6.33.6이 깔린다. mlflow가 쓰는 protobuf를 같은 판으로 맞춘다
+protobuf==6.33.6

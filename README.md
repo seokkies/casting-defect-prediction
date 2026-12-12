@@ -1,6 +1,6 @@
 # 주조 공정 불량 예측 (KAMP 주조 공정최적화 AI 데이터셋)
 
-KAMP의 다이캐스팅 공정 데이터(53번 페이지 기준, 샷 1회가 1행)로 샷 단위 불량을 예측하고, 불량과 함께 움직이는 공정 변수를 찾는 프로젝트다. 지금은 4단계까지 되어 있다(0 환경 준비·원본 확인, 1 EDA·문제 정의, 2 Pandera 검사·TimescaleDB 적재·dbt 모델, 3 SQL 분석·Tableau용 집계 추출, 4 LightGBM 학습과 MLflow 등록). 예측 API는 아직 없다.
+KAMP의 다이캐스팅 공정 데이터(53번 페이지 기준, 샷 1회가 1행)로 샷 단위 불량을 예측하고, 불량과 함께 움직이는 공정 변수를 찾는 프로젝트다. 지금은 5단계까지 되어 있다(0 환경 준비·원본 확인, 1 EDA·문제 정의, 2 Pandera 검사·TimescaleDB 적재·dbt 모델, 3 SQL 분석·Tableau용 집계 추출, 4 LightGBM 학습과 MLflow 등록, 5 FastAPI 예측 API).
 
 모델에서 나온 것은 이렇다. 시험 구간은 마지막 14개 날짜 라벨(2021-09-28~10-11, 11,717샷, 불량 472건)이고 모델과 임계값을 다 정한 뒤에 평가했다.
 
@@ -56,14 +56,17 @@ flowchart LR
   F --> G[training/<br/>LightGBM + Optuna + SHAP]
   G --> H[MLflow<br/>실험·레지스트리]
   G --> T
+  H --> I[FastAPI<br/>/predict]
+  I --> P[(ml.predictions)]
 ```
 
-지금 있는 부분만 그렸다. 계획은 이 뒤에 FastAPI(5단계), CSV를 센서 신호처럼 다시 흘리는 시뮬레이터와 MQTT·Grafana(6단계), Airflow·Evidently(7단계)를 붙이는 것이다. 실제 공장이라면 시뮬레이터 자리에 PLC → OPC UA 게이트웨이가 들어간다.
+지금 있는 부분만 그렸다. 계획은 이 뒤에 CSV를 센서 신호처럼 다시 흘리는 시뮬레이터와 MQTT·Grafana(6단계), Airflow·Evidently(7단계)를 붙이는 것이다. 실제 공장이라면 시뮬레이터 자리에 PLC → OPC UA 게이트웨이가 들어간다.
 
 | compose 서비스 | 호스트 포트 | 하는 일 |
 |---|---|---|
 | `timescaledb` | `127.0.0.1:${PG_PORT}`(기본 5432) | 분석 DB `kamp`. `raw.shot_readings`는 `shot_ts` 기준 하이퍼테이블이고 압축을 걸었다 |
 | `mlflow` | `127.0.0.1:${MLFLOW_PORT}`(기본 5000) | MLflow 추적 서버. 메타데이터는 같은 Postgres의 `mlflow` DB, 모델 파일은 `mlflow-artifacts` 볼륨 |
+| `api` | `127.0.0.1:${API_PORT}`(기본 8000) | 예측 API. 시작할 때 레지스트리의 `casting_defect_lgbm@Production`을 읽고, 예측마다 `ml.predictions`에 한 행을 쓴다 |
 | `pipeline` | 없음 | Python 3.11 작업용 컨테이너(`profiles: ["tools"]`). 적재, dbt, SQL 분석, 학습, 테스트를 여기서 돌린다 |
 
 dbt 모델 계보는 `docs/dbt_lineage.md`에 있다. staging에서 바꾸는 것은 다음과 같다(결정 근거는 `docs/decisions.md`).
@@ -94,6 +97,9 @@ $RUN python tableau/export_extracts.py                           # → tableau/e
 $RUN python scripts/load_raw.py tests/fixtures/synthetic_shots.csv --schema ci_raw   # 롤링 패리티 테스트가 읽는 합성 샷 500행
 $RUN dbt build --project-dir dbt --profiles-dir dbt --target ci                   # ci_ 스키마에 같은 모델을 한 번 더
 $RUN pytest -q
+
+docker compose up -d --build --wait                              # timescaledb·mlflow·api가 모두 healthy면 0
+curl -s -X POST http://localhost:8000/predict -H 'Content-Type: application/json' -d @tests/fixtures/sample_shot.json
 ```
 
 학습 시행 횟수는 `.env`의 `N_TRIALS`로 바꾼다(비우면 25). MLflow 화면은 `http://localhost:5000`이다.
@@ -190,6 +196,23 @@ SHAP(`reports/figures/shap_bar.png`, `reports/model/shap_importance.csv`, `repor
 - SHAP은 모델이 어떤 값에 기댔는지를 보여 줄 뿐이다. SHAP이 큰 변수를 바꾸면 불량이 준다는 근거가 아니다.
 
 MLflow 실험 `casting-defect`에 튜닝 4건, 기준선 4건, 최종 1건이 있다. 최종 모델은 레지스트리 `casting_defect_lgbm` 버전 1이고 별칭 `Production`이 달려 있다. 버전 태그에 검증 PR-AUC, 임계값, 비용비 결정 문구를 적었고 피처 목록(`features.json`)과 임계값(`threshold.json`)을 아티팩트로 남겼다. 시험 구간 날짜별 예측 집계는 `tableau/extracts/pred_vs_actual_daily.csv`다.
+
+### 예측 API
+
+`docker compose up -d --build --wait`로 뜨고, 화면으로 눌러 보려면 `http://localhost:8000/docs`다.
+
+| 경로 | 하는 일 |
+|---|---|
+| `POST /predict` | 샷 1건을 받아 불량 확률, 경보 여부(확률 ≥ 임계값), SHAP 기여가 큰 피처 3개를 돌려주고 `ml.predictions`에 쓴다 |
+| `GET /health` | DB 연결과 모델 로딩 상태. 둘 중 하나라도 안 되면 503 |
+| `GET /model-version` | 레지스트리 모델 이름·버전·별칭·임계값·실행 ID |
+
+- 요청 열 이름은 `raw.shot_readings`와 같다(`facility_cycletime` 등). 예시는 `tests/fixtures/sample_shot.json`(합성 데이터 한 행)이다. 필수 열이 빠지거나 타입이 틀리거나 음수이면 422다. `molten_capacity`만 null을 받고, `shot_ts`는 시간대가 붙은 시각만 받는다.
+- 0 값 처리와 `molten_capacity_missing`은 학습 때 dbt가 한 변환(`dbt/macros/shot_columns.sql`)을 `features/staging.py`가 똑같이 한다. `tests/test_rolling_parity.py`가 합성 데이터에서 이 경로의 값이 dbt mart와 소수 6자리까지 같은지 본다.
+- 지금 모델(버전 1)에는 롤링 피처가 없어서 직전 샷을 읽지 않는다. 별칭이 롤링 피처가 든 모델로 옮겨지면, API가 `raw.shot_readings`와 `raw.shot_stream`에서 `row_no`가 더 작은 직전 5샷을 `row_no`로 중복 없이 골라 `features/rolling.py`로 계산한다.
+- 모델을 바꾸려면 MLflow에서 별칭 `Production`을 다른 버전으로 옮기고 `docker compose restart api`를 한다. 모델·피처 목록·임계값은 별칭이 가리키는 한 버전에서 같이 읽는다.
+- 확률은 4단계 최종 모델의 값을 그대로 쓴다. 임계값 0.207은 검증 구간 앞까지만 학습한 모델로 정한 값이라 확률 눈금이 조금 다를 수 있다(한계 참고).
+- 같은 샷을 두 번 보내면 `ml.predictions`에 두 행이 남는다.
 
 ### Tableau
 

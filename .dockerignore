@@ -1,3 +1,10 @@
-# 이미지에는 패키지 목록만 넣는다. 코드는 실행 때 /app에 바인드 마운트한다
+# 이미지에는 패키지 목록과 api 이미지가 쓰는 코드만 넣는다. pipeline은 코드를 실행 때 /app에 바인드 마운트한다
 *
 !requirements-pipeline.txt
+!api/
+!features/
+!ingest/__init__.py
+!ingest/db.py
+!training/__init__.py
+!training/data.py
+**/__pycache__

@@ -1,0 +1,50 @@
+# 최근 5분에 경보(확률 >= 모델 임계값)가 난 예측이 1건 이상이면 발화한다.
+# 임계값 비교는 API가 이미 해서 ml.predictions.alert에 남기므로 여기서는 그 횟수만 센다
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: casting
+    folder: KAMP
+    interval: 1m
+    rules:
+      - uid: casting-defect-alert
+        title: 불량 확률 임계값 초과
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: timescaledb
+            model:
+              refId: A
+              editorMode: code
+              format: table
+              rawQuery: true
+              rawSql: >-
+                select count(*)::float8 as alerts from ml.predictions
+                where alert and predicted_at > now() - interval '5 minutes'
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0]
+        noDataState: OK
+        execErrState: Error
+        for: 0s
+        labels:
+          severity: warning
+        annotations:
+          summary: 최근 5분에 불량 경보가 난 샷이 있다(대시보드 경보 횟수 패널 참고)

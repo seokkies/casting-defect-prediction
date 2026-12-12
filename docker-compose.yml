@@ -90,11 +90,87 @@ services:
     volumes:
       - .:/app
     env_file: .env
+    # .env의 *_PORT는 호스트 쪽 포트라 컨테이너 안 주소는 여기서 덮어쓴다
     environment:
       POSTGRES_HOST: timescaledb
       POSTGRES_PORT: "5432"
       MLFLOW_TRACKING_URI: http://mlflow:5000
+      MQTT_HOST: mosquitto
+      MQTT_PORT: "1883"
+      API_URL: http://api:8000
+
+  mosquitto:
+    image: eclipse-mosquitto:2.1.4-alpine
+    ports:
+      - "127.0.0.1:${MQTT_PORT:-1883}:1883"
+    volumes:
+      - ./mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    # $SYS 토픽은 브로커가 보존 메시지로 내므로 붙자마자 한 건을 받는다
+    healthcheck:
+      test: ["CMD", "mosquitto_sub", "-t", "$$SYS/broker/uptime", "-C", "1", "-W", "5"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 5s
+
+  # 수집기: factory/# 구독 → Pandera 검사 → raw.shot_stream / raw.quarantine → 새 샷만 /predict
+  ingest:
+    build:
+      context: .
+      dockerfile: docker/pipeline.Dockerfile
+    image: kamp-pipeline:stage5
+    command: python ingest/ingest.py
+    restart: unless-stopped
+    working_dir: /app
+    volumes:
+      - .:/app
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+      mosquitto:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_HOST: timescaledb
+      POSTGRES_PORT: "5432"
+      MQTT_HOST: mosquitto
+      MQTT_PORT: "1883"
+      API_URL: http://api:8000
+
+  grafana:
+    image: grafana/grafana:13.3.3
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD 값을 .env에 넣어야 한다}
+      # 데이터 소스 프로비저닝 파일이 이 값을 읽는다(파일에 비밀번호를 쓰지 않으려고)
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      # 시작할 때 인터넷에서 플러그인을 받거나 사용 통계를 보내지 않게 한다
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/etc/grafana/dashboards:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:3000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
 
 volumes:
   pgdata:
   mlflow-artifacts:
+  grafana-data:

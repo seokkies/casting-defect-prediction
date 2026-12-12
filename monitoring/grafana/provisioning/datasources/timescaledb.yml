@@ -1,0 +1,17 @@
+# 접속 값은 grafana 컨테이너 환경변수(compose가 .env에서 넘긴다). 파일에는 비밀번호를 쓰지 않는다
+apiVersion: 1
+datasources:
+  - name: TimescaleDB
+    uid: timescaledb
+    type: grafana-postgresql-datasource
+    url: timescaledb:5432
+    user: $POSTGRES_USER
+    isDefault: true
+    editable: false
+    jsonData:
+      database: $POSTGRES_DB
+      sslmode: disable
+      postgresVersion: 1700
+      timescaledb: true
+    secureJsonData:
+      password: $POSTGRES_PASSWORD

@@ -1,6 +1,6 @@
 # 주조 공정 불량 예측 (KAMP 주조 공정최적화 AI 데이터셋)
 
-KAMP의 다이캐스팅 공정 데이터(53번 페이지 기준, 샷 1회가 1행)로 샷 단위 불량을 예측하고, 불량과 함께 움직이는 공정 변수를 찾는 프로젝트다. 지금은 5단계까지 되어 있다(0 환경 준비·원본 확인, 1 EDA·문제 정의, 2 Pandera 검사·TimescaleDB 적재·dbt 모델, 3 SQL 분석·Tableau용 집계 추출, 4 LightGBM 학습과 MLflow 등록, 5 FastAPI 예측 API).
+KAMP의 다이캐스팅 공정 데이터(53번 페이지 기준, 샷 1회가 1행)로 샷 단위 불량을 예측하고, 불량과 함께 움직이는 공정 변수를 찾는 프로젝트다. 지금은 6단계까지 되어 있다(0 환경 준비·원본 확인, 1 EDA·문제 정의, 2 Pandera 검사·TimescaleDB 적재·dbt 모델, 3 SQL 분석·Tableau용 집계 추출, 4 LightGBM 학습과 MLflow 등록, 5 FastAPI 예측 API, 6 MQTT로 샷을 다시 흘려 보내는 시뮬레이터·수집기와 Grafana 대시보드).
 
 모델에서 나온 것은 이렇다. 시험 구간은 마지막 14개 날짜 라벨(2021-09-28~10-11, 11,717샷, 불량 472건)이고 모델과 임계값을 다 정한 뒤에 평가했다.
 
@@ -58,16 +58,28 @@ flowchart LR
   G --> T
   H --> I[FastAPI<br/>/predict]
   I --> P[(ml.predictions)]
+  A --> SIM[simulator.py<br/>시험 구간 재생]
+  OPC[실제 공장이라면<br/>PLC → OPC UA 게이트웨이] -. 이 자리 .-> SIM
+  SIM -- "MQTT QoS 1<br/>factory/line_no1/CylinderHead/shot" --> MQ[Mosquitto]
+  MQ --> ING[ingest.py<br/>Pandera 검사]
+  ING --> ST[(raw.shot_stream)]
+  ING --> Q
+  ING -. 새 샷만 .-> I
+  ST --> GR[Grafana<br/>대시보드·경보]
+  P --> GR
 ```
 
-지금 있는 부분만 그렸다. 계획은 이 뒤에 CSV를 센서 신호처럼 다시 흘리는 시뮬레이터와 MQTT·Grafana(6단계), Airflow·Evidently(7단계)를 붙이는 것이다. 실제 공장이라면 시뮬레이터 자리에 PLC → OPC UA 게이트웨이가 들어간다.
+점선 상자(OPC UA)는 구현하지 않았고 위치만 표시했다. 실제 라인이면 PLC 태그를 OPC UA 게이트웨이가 읽어 MQTT로 내보내고, 이 저장소에서는 시뮬레이터가 CSV로 그 역할을 대신한다. Airflow·Evidently(7단계)는 아직 없다.
 
 | compose 서비스 | 호스트 포트 | 하는 일 |
 |---|---|---|
 | `timescaledb` | `127.0.0.1:${PG_PORT}`(기본 5432) | 분석 DB `kamp`. `raw.shot_readings`는 `shot_ts` 기준 하이퍼테이블이고 압축을 걸었다 |
 | `mlflow` | `127.0.0.1:${MLFLOW_PORT}`(기본 5000) | MLflow 추적 서버. 메타데이터는 같은 Postgres의 `mlflow` DB, 모델 파일은 `mlflow-artifacts` 볼륨 |
 | `api` | `127.0.0.1:${API_PORT}`(기본 8000) | 예측 API. 시작할 때 레지스트리의 `casting_defect_lgbm@Production`을 읽고, 예측마다 `ml.predictions`에 한 행을 쓴다 |
-| `pipeline` | 없음 | Python 3.11 작업용 컨테이너(`profiles: ["tools"]`). 적재, dbt, SQL 분석, 학습, 테스트를 여기서 돌린다 |
+| `mosquitto` | `127.0.0.1:${MQTT_PORT}`(기본 1883) | MQTT 브로커. 설정은 `mosquitto/mosquitto.conf`(리스너 1883, 익명 허용) |
+| `ingest` | 없음 | 수집기(`ingest/ingest.py`). `factory/#`를 구독해 검사 → `raw.shot_stream` 또는 `raw.quarantine`, 새로 들어간 샷만 `/predict`. pipeline과 같은 이미지 |
+| `grafana` | `127.0.0.1:${GRAFANA_PORT}`(기본 3000) | 대시보드 `casting-live`와 경보 규칙 하나. 데이터 소스·대시보드·경보는 `monitoring/grafana/`에서 프로비저닝한다 |
+| `pipeline` | 없음 | Python 3.11 작업용 컨테이너(`profiles: ["tools"]`). 적재, dbt, SQL 분석, 학습, 시뮬레이터, 테스트를 여기서 돌린다 |
 
 dbt 모델 계보는 `docs/dbt_lineage.md`에 있다. staging에서 바꾸는 것은 다음과 같다(결정 근거는 `docs/decisions.md`).
 
@@ -98,9 +110,14 @@ $RUN python scripts/load_raw.py tests/fixtures/synthetic_shots.csv --schema ci_r
 $RUN dbt build --project-dir dbt --profiles-dir dbt --target ci                   # ci_ 스키마에 같은 모델을 한 번 더
 $RUN pytest -q
 
-docker compose up -d --build --wait                              # timescaledb·mlflow·api가 모두 healthy면 0
+docker compose up -d --build --wait                              # 여섯 서비스가 모두 뜨면 0
 curl -s -X POST http://localhost:8000/predict -H 'Content-Type: application/json' -d @tests/fixtures/sample_shot.json
+$RUN python simulator/simulator.py                               # 시험 구간 11,717샷을 60배속으로(약 1.2~2.7초에 한 건)
+$RUN python simulator/simulator.py --speed 600 --limit 100       # 앞 100샷만 빠르게
+docker compose exec mosquitto mosquitto_sub -t 'factory/#' -v     # 오가는 메시지 보기
 ```
+
+Grafana는 `http://localhost:3000`(사용자 `admin`, 비밀번호는 `.env`의 `GRAFANA_ADMIN_PASSWORD`)에서 KAMP 폴더의 "주조 라인 실시간"을 연다. 시뮬레이터가 돌고 있어야 값이 들어온다.
 
 학습 시행 횟수는 `.env`의 `N_TRIALS`로 바꾼다(비우면 25). MLflow 화면은 `http://localhost:5000`이다.
 
@@ -212,7 +229,30 @@ MLflow 실험 `casting-defect`에 튜닝 4건, 기준선 4건, 최종 1건이 �
 - 지금 모델(버전 1)에는 롤링 피처가 없어서 직전 샷을 읽지 않는다. 별칭이 롤링 피처가 든 모델로 옮겨지면, API가 `raw.shot_readings`와 `raw.shot_stream`에서 `row_no`가 더 작은 직전 5샷을 `row_no`로 중복 없이 골라 `features/rolling.py`로 계산한다.
 - 모델을 바꾸려면 MLflow에서 별칭 `Production`을 다른 버전으로 옮기고 `docker compose restart api`를 한다. 모델·피처 목록·임계값은 별칭이 가리키는 한 버전에서 같이 읽는다.
 - 확률은 4단계 최종 모델의 값을 그대로 쓴다. 임계값 0.207은 검증 구간 앞까지만 학습한 모델로 정한 값이라 확률 눈금이 조금 다를 수 있다(한계 참고).
-- 같은 샷을 두 번 보내면 `ml.predictions`에 두 행이 남는다.
+- API를 직접 두 번 부르면 `ml.predictions`에 두 행이 남는다. 테이블에 유일 키가 없어서다. MQTT 경로는 수집기가 새로 적재된 샷에만 API를 불러서 늘지 않는다(아래).
+
+### 실시간 경로와 Grafana
+
+시뮬레이터는 원본 CSV에 타임라인 열을 붙인 뒤 시험 구간(마지막 14개 날짜 라벨, row_no 61,896~)만 `row_no` 순으로, 샷 하나를 JSON 메시지 하나로 QoS 1 발행한다. 메시지 사이는 `shot_ts` 간격을 배속으로 나눈 만큼 쉰다. 빈 값은 null로 보낸다.
+
+수집기는 메시지마다 다음을 한다.
+
+- JSON이 아니거나, 열이 빠졌거나, `shot_ts`에 시간대가 없거나, Pandera 검사(`ingest/schema.py`, 배치 적재와 같은 규칙)에 걸리거나, DB 범위를 넘는 값이면 `raw.quarantine`(`source='stream'`)에 원본 메시지와 걸린 규칙을 남긴다.
+- 통과하면 `raw.shot_stream`에 `on conflict do nothing`으로 넣는다. 유일 키는 `(shot_ts, row_no)`다. 새로 들어갔을 때만 `/predict`를 부른다. 그래서 같은 메시지가 다시 와도 행과 예측이 늘지 않는다.
+- 적재와 `/predict`는 한 트랜잭션이다. API가 5xx를 내거나 닿지 않으면 적재도 되돌려서, 같은 메시지를 다시 보내면 처음부터 처리된다. API가 4xx로 거절하면 격리한다.
+- 수집기는 client_id를 고정하고 `clean_session=False`로 붙는다. 수집기가 잠깐 내려가 있어도 브로커가 그동안의 QoS 1 메시지를 쌓아 둔다(브로커를 재시작하면 사라진다).
+
+6단계를 확인하려고 앞 100샷을 600배속으로 두 번 보낸 결과다(출처: 콘솔 출력, 2026-12-12).
+
+| | 첫 번째 | 같은 100건 다시 |
+|---|---|---|
+| `raw.shot_stream` 행 | 100 | 100 |
+| `raw.quarantine`(stream) 행 | 0 | 0 |
+| 그 샷들의 `ml.predictions` 행 | 100 | 100 |
+
+100샷 중 경보는 4건이었고 Grafana 경보 규칙이 firing 상태가 되는 것을 API로 확인했다. 스트림으로 들어간 100행은 같은 `row_no`의 `raw.shot_readings` 행과 27개 열이 모두 같았다(빈 용탕량 2건 포함).
+
+대시보드 `casting-live`의 패널은 용융온도·주입 압력 추이, 불량 확률(점), 경보 횟수, 받은 샷 수, 격리된 메시지 수다. 재생하는 샷의 `shot_ts`는 2021년이라 시간 축은 `raw.shot_stream.ingested_at`과 `ml.predictions.predicted_at`이다. 경보 규칙은 1분마다 최근 5분의 `ml.predictions`에서 `alert`(확률 ≥ 모델 임계값)가 참인 행을 세어 1건 이상이면 발화한다. 알림 채널은 설정하지 않아서 Grafana 화면의 경보 목록에만 나온다. 화면 캡처는 아직 없다.
 
 ### Tableau
 
@@ -234,4 +274,14 @@ MLflow 실험 `casting-defect`에 튜닝 4건, 기준선 4건, 최종 1건이 �
 - 형체력이 샷 뒤에 기록되는 값이면 최종 모델에 누수가 있다. 형체력을 뺀 모델의 검증 PR-AUC는 0.888로 넣은 모델(0.895)과 큰 차이가 없다(`reports/model/variants.csv`).
 - 임계값을 정한 모델(검증 구간 앞까지 학습)과 시험 구간을 채점한 최종 모델(학습 구간 전체)은 다르다. 최종 모델의 확률 눈금이 달라졌을 수 있고, 이를 따로 맞추지 않았다.
 - 비용 단가를 모른다. 비용비 10은 단가 없이 정한 값이고 실제 불량·오경보 비용에서 나온 값이 아니다.
+- 5단계 API를 확인하려고 넣은 합성 샷 예측 1행(`ml.predictions` row_no 1, `shot_ts` 2030-03-04)이 남아 있다. 지우지 않았다. Grafana 패널은 `predicted_at` 기준이라 그때 이후 시간 범위에는 나오지 않는다.
+- Grafana는 분석 DB에 `.env`의 DB 계정(소유자 계정)으로 붙는다. 읽기 전용 계정을 따로 두지 않았다. 포트는 127.0.0.1에만 열었다.
 - 이 데이터로 만든 공개 분석이 많다. 점수 경쟁보다 평가 방식과 파이프라인을 남기는 데 무게를 둔다.
+
+## 규모가 커지면 바꿀 곳
+
+지금은 라인 하나를 한 사람이 재생하는 규모(60배속이면 2초에 1건 안팎)에 맞췄다.
+
+- MQTT → Kafka: 라인이 늘고 여러 소비자가 같은 흐름을 다시 읽어야 하면 보존 기간이 있는 로그가 필요하다. 수집기는 메시지마다 DB 접속을 새로 열고 API를 동기로 부르므로, 먼저 연결 풀과 묶음 적재(`COPY`)로 바꾼다.
+- 단일 Postgres → 분리: 분석 DB, MLflow, Airflow 메타데이터가 한 컨테이너에 있다. 쓰기가 늘면 시계열 적재용과 메타데이터용을 나눈다.
+- 로컬 → 클라우드: 지금은 Docker Compose 한 대다. 서비스 단위로 이미 나뉘어 있어서 옮길 때 바꿀 곳은 접속 주소 환경변수와 볼륨이다.

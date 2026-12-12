@@ -168,3 +168,35 @@ pandas를 낮춘 뒤 확인한 것: `pip check` 문제 없음, 기존 `pytest` 3
 - 롤링 분기는 아티팩트의 피처 목록에 `_roll_mean`·`_roll_std`·`_diff`로 끝나는 피처가 있을 때만 탄다. 지금 버전 1에는 없다. 분기는 `tests/test_api.py`가 합성 데이터의 롤링 모델과 가짜 저장소로 확인한다.
 - DB 접속은 요청마다 새로 연다. 한 사람이 시뮬레이터로 보내는 양이라 연결 풀은 넣지 않았다.
 - api 컨테이너는 `.env` 전체가 아니라 DB 접속 값만 받고, 이미지 안에서는 root가 아닌 사용자로 돈다. 메모리는 약 284MiB를 쓴다(`docker stats`, 예측 몇 건 뒤).
+
+## 2026-12-12 6단계 이미지·패키지 버전
+
+| 대상 | 버전 | 비고 |
+|---|---|---|
+| `eclipse-mosquitto` | `2.1.4-alpine` | 고를 때 최신(2.1.4, 2026-11-17). 설정은 `listener 1883`, `allow_anonymous true` 두 줄 |
+| `grafana/grafana` | `13.3.3` | 13.4.0이 갓 나온 판이라 같은 날 나온 13.3 계열 패치를 골랐다. `grafana/grafana-oss`는 갱신이 멈춰 쓰지 않았다. 이미지가 2.04GB다 |
+| paho-mqtt | 2.2.0 | `mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, ...)`로 만든다 |
+| 이미지 | `kamp-pipeline:stage5`(같은 태그로 다시 빌드) | `ingest` 서비스도 이 이미지를 쓴다 |
+
+paho-mqtt는 `requirements-pipeline.txt`가 아니라 `docker/pipeline.Dockerfile`의 별도 `RUN` 줄로 깔았다. 그 파일을 고치면 pip 설치 층(약 1.9GB)을 통째로 다시 만들고, 이날 C 드라이브 여유가 9.1GB에서 Grafana 이미지를 받은 뒤 6.9GB였다. 별도 줄로 두면 기존 층을 그대로 쓰고 새 층은 1MB 남짓이다. 디스크 여유가 생기면 `requirements-pipeline.txt`로 옮긴다. 그 전까지 7단계 Airflow venv와 CI는 paho-mqtt가 없다. 수집기·시뮬레이터는 paho를 `main()` 안에서만 import해서 `tests/test_ingest.py`는 paho 없이 돈다.
+
+## 2026-12-12 6단계 실시간 경로
+
+- 시뮬레이터는 원본 CSV를 다시 읽는다(DB의 `raw.shot_readings`가 아니라). README 구조도대로 CSV가 센서 대신이고, 타임라인 4열은 `ingest/timeline.py`로 다시 붙여 배치 적재와 같은 값이 된다. 시험 구간 경계는 `training/data.py`의 `TEST_DAYS`(14)를 그대로 쓴다. 메시지에는 원본 23열과 타임라인 4열을 모두 넣는다(라벨 포함). `raw.shot_stream`이 `raw.shot_readings`와 같은 열이라 그대로 넣기 위해서다. 실제 라인이라면 라벨은 검사 공정에서 나중에 붙는다.
+- 중복: `ml.predictions`에는 유일 키가 없다(5단계). 스키마를 바꾸지 않고, 수집기가 `raw.shot_stream`에 `on conflict do nothing ... returning`으로 넣어 새로 들어간 경우에만 `/predict`를 부른다.
+- 적재와 `/predict`를 한 트랜잭션으로 묶었다. 예측이 5xx·연결 오류로 실패했는데 적재만 남으면, 그 샷은 다시 보내도 "이미 있음"이라 영영 예측되지 않는다. 묶어 두면 실패 때 아무것도 남지 않고 같은 메시지를 다시 보내면 처리된다. 반대로 `/predict`는 성공했는데 그 뒤 커밋이 실패하면 예측만 남고, 다시 보낼 때 예측이 한 번 더 들어간다. 이 경우는 드물다고 보고 막지 않았다.
+- API가 4xx로 거절한 행과 DB 범위를 넘는 값(`psycopg.DataError`)은 다시 보내도 결과가 같아서 격리한다. 그 밖의 오류(DB·API가 내려감)는 로그만 남기고 다음 메시지로 넘어간다. QoS 1의 PUBACK은 콜백이 끝난 뒤 나가므로 이 메시지는 브로커가 다시 주지 않는다. 같은 메시지를 다시 보내야 한다.
+- 메시지 검사는 배치와 같은 `split_valid`에 몇 가지를 더했다: JSON의 `NaN`·`Infinity` 금지(빈 값은 null), 열 누락, `row_no` 정수·범위, `shot_ts` 시간대 필수, `prod_date` 날짜 형식. 한 행짜리 DataFrame에서는 문자 열에 숫자가 오면 `split_valid`가 행을 가르지 못하고 예외를 올리는데, 수집기는 이것도 격리로 처리한다.
+- 수집기는 메시지마다 DB에 새로 접속한다(5단계 API와 같은 방식). 600배속 100건에서 문제가 없었다.
+- 수집기는 client_id `kamp-ingest`, `clean_session=False`로 붙는다. 수집기를 멈춘 채 3건을 보내고 다시 켜면 3건이 바로 들어오는 것을 확인했다. 브로커 지속 저장은 꺼져 있어 브로커를 재시작하면 쌓인 메시지는 사라진다.
+- Mosquitto 이미지가 `/mosquitto/data`, `/mosquitto/log`를 볼륨으로 선언해서 compose가 이름 없는 볼륨 두 개를 만든다. 지속 저장을 켜지 않아 비어 있다.
+
+## 2026-12-12 Grafana
+
+- 데이터 소스·대시보드·경보 규칙을 모두 파일로 프로비저닝한다(`monitoring/grafana/`). DB 비밀번호는 파일에 쓰지 않고 grafana 컨테이너 환경변수(`$POSTGRES_PASSWORD`)를 읽는다. 관리자 비밀번호는 `.env`의 `GRAFANA_ADMIN_PASSWORD`이고, 비어 있으면 compose가 시작하지 않는다.
+- 시작할 때 인터넷에서 플러그인을 받거나 사용 통계를 보내지 않도록 `GF_PLUGINS_PREINSTALL_DISABLED`, `GF_ANALYTICS_*`를 껐다.
+- Grafana는 `.env`의 DB 계정(소유자)으로 붙는다. 읽기 전용 역할을 만들려면 마이그레이션과 `.env` 값이 하나 더 필요해서 이번에는 두지 않았다. 포트가 127.0.0.1에만 열려 있다는 것에 기댄다.
+- 경보 규칙의 임계값은 대시보드에 숫자로 쓰지 않았다. API가 모델 버전의 임계값으로 이미 판정해 `ml.predictions.alert`에 남기므로 규칙은 최근 5분의 `alert` 행 수가 0보다 큰지만 본다. 모델을 바꿔도 규칙을 고칠 일이 없다. 알림 채널(메일 등)은 설정하지 않았다.
+- 처음 띄울 때 대시보드 폴더를 uid로, 경보 규칙 폴더를 이름으로 만들게 해서 이 PC의 `grafana-data` 볼륨에는 "KAMP" 폴더가 두 개 생겼다. 프로비저닝한 폴더는 API로 지울 수 없어 남겨 두었다. 설정은 둘 다 이름으로 고쳤고, 볼륨 없이 띄운 임시 컨테이너에서는 폴더가 하나만 생기는 것을 확인했다.
+- 메모리(`docker stats`, 600배속 100건 직후): grafana 408MiB, mosquitto 11MiB, ingest 91MiB.
+- 5단계 API를 확인하려고 넣은 합성 샷 예측 1행(`ml.predictions` row_no 1, `shot_ts` 2030-03-04)은 지우지 않았다. 대시보드는 `predicted_at` 기준이라 그 뒤 시간 범위에는 나오지 않고, README 실시간 경로 절 표의 예측 행 수도 `raw.shot_stream`에 있는 `row_no`만 센 값이다.

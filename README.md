@@ -297,7 +297,13 @@ MLflow 실험 `casting-defect`에 튜닝 4건, 기준선 4건, 최종 1건이 �
 
 ### Tableau
 
-`tableau/extracts/`의 집계 CSV 네 개(날짜 라벨별 불량률, 변수 구간별 불량률, 샷 순번 구간별 불량률, 시험 구간 날짜별 예측 대 실제)로 만든다. 만드는 순서는 `tableau/dashboard_spec.md`에 있다. 캡처는 아직 없다.
+`tableau/extracts/`의 집계 CSV 네 개(날짜 라벨별 불량률, 변수 구간별 불량률, 샷 순번 구간별 불량률, 시험 구간 날짜별 예측 대 실제)로 만든다. 만드는 순서는 `tableau/dashboard_spec.md`에 있다. Tableau Desktop 2026.3에서 만들었고, 워크북(`.twbx`)은 저장소에 넣지 않았다. 시트별 캡처는 `docs/img/tableau_*.png`에 있다.
+
+![Tableau 대시보드](docs/img/tableau_dashboard.png)
+
+시험 구간 날짜별 실제 불량률과 평균 예측 확률은 대시보드 밖에 따로 뒀다. 날짜가 14개뿐이라 모델 성능의 추세로 읽지 않는다.
+
+![시험 구간 예측 대 실제](docs/img/tableau_pred_vs_actual.png)
 
 ### 원본 확인과 EDA
 

@@ -19,3 +19,4 @@ reports/drift/*.html
 .ipynb_checkpoints/
 logs/
 airflow/logs/
+*.twbr

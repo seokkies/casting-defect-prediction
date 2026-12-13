@@ -2,6 +2,17 @@
 
 다이캐스팅 기계가 금형에 쇳물을 한 번 밀어 넣어 제품 하나를 찍는 것을 샷이라고 한다. 샷마다 남는 온도·압력 기록으로 그 제품이 불량인지 예측하고, 불량과 함께 움직이는 공정 변수를 찾은 프로젝트다. 데이터는 KAMP가 공개한 다이캐스팅 공정 데이터이고 샷 1회가 1행이다. 원본 적재부터 분석, 학습, 실시간 예측, 모니터링까지 이어서 만들었다.
 
+사용 기술
+
+- 언어: Python 3.11, SQL
+- 저장·변환: TimescaleDB(PostgreSQL 17), dbt, Pandera
+- 모델: LightGBM, Optuna, SHAP, scikit-learn, MLflow
+- 서빙·실시간: FastAPI, MQTT(Mosquitto)
+- 모니터링·시각화: Grafana, Evidently, Tableau
+- 운영: Airflow, Docker Compose, GitHub Actions, pytest, pre-commit(ruff)
+
+버전은 `requirements-pipeline.txt`와 `docs/decisions.md`에 있다.
+
 ![데이터 흐름](docs/img/pipeline_flow.gif)
 
 그림의 파란 줄은 쌓인 데이터를 한꺼번에 처리하는 배치 흐름이다. 원본 CSV를 검사해 TimescaleDB(시계열 DB)에 넣고 dbt(SQL로 표를 정리하는 도구)로 다듬는다. 다듬은 표에서 SQL 분석과 Tableau 대시보드용 집계표, LightGBM 학습, Evidently 드리프트 리포트가 갈라진다. 학습한 모델은 MLflow에 버전으로 등록되고 FastAPI로 띄운 예측 API가 그 모델을 읽는다.

@@ -200,3 +200,43 @@ paho-mqtt는 `requirements-pipeline.txt`가 아니라 `docker/pipeline.Dockerfil
 - 처음 띄울 때 대시보드 폴더를 uid로, 경보 규칙 폴더를 이름으로 만들게 해서 이 PC의 `grafana-data` 볼륨에는 "KAMP" 폴더가 두 개 생겼다. 프로비저닝한 폴더는 API로 지울 수 없어 남겨 두었다. 설정은 둘 다 이름으로 고쳤고, 볼륨 없이 띄운 임시 컨테이너에서는 폴더가 하나만 생기는 것을 확인했다.
 - 메모리(`docker stats`, 600배속 100건 직후): grafana 408MiB, mosquitto 11MiB, ingest 91MiB.
 - 5단계 API를 확인하려고 넣은 합성 샷 예측 1행(`ml.predictions` row_no 1, `shot_ts` 2030-03-04)은 지우지 않았다. 대시보드는 `predicted_at` 기준이라 그 뒤 시간 범위에는 나오지 않고, README 실시간 경로 절 표의 예측 행 수도 `raw.shot_stream`에 있는 `row_no`만 센 값이다.
+
+## 2026-12-13 7단계 버전과 구성
+
+| 대상 | 버전 | 비고 |
+|---|---|---|
+| evidently | 0.7.23 | pipeline 이미지에 `docker/pipeline.Dockerfile` 끝 별도 `RUN` 줄로 깔았다(paho-mqtt와 같은 이유, 6단계 절). 같은 태그 `kamp-pipeline:stage5`로 다시 빌드했고 이미지가 2.11GB에서 2.61GB가 됐다. `pip check` 문제 없음, pandas 3.0.6 그대로 |
+| `apache/airflow` | `3.4.0-python3.11` | `airflow/Dockerfile`. 태그에 `-python3.11`이 없으면 Python 3.12 이미지다. 이 표를 적을 때는 이미지를 받기 전이었다(빌드는 아래 Airflow 빌드와 실행 절) |
+| ruff-pre-commit / pre-commit-hooks / nbstripout | v0.17.6 / v6.0.0 / 0.9.2 | 각 저장소의 고를 때 최신 태그. ruff·nbstripout은 `requirements-dev.txt`와 같은 판 |
+| actions/checkout / actions/setup-python | v7.0.1 / v7.1.0 | 고를 때 최신 릴리스 |
+
+- Airflow compose는 공식 3.4.0 `docker-compose.yaml`에서 redis, airflow-worker, flower, `AIRFLOW__CELERY__*` 두 줄을 빼고 `AIRFLOW__CORE__EXECUTOR`를 LocalExecutor로 바꿨다. 남긴 것은 airflow-init, airflow-apiserver, airflow-scheduler, airflow-dag-processor, airflow-triggerer다. 3.4.0 아키텍처 문서상 triggerer는 deferrable 작업을 쓰지 않으면 없어도 되지만 남겼다. airflow-cli(`profiles: [debug]`)는 넣지 않았다.
+- 메타 DB는 timescaledb의 `airflow` DB(2단계 초기화 SQL이 만든 것)다. 비밀번호는 URI에 넣지 않고 mlflow와 같이 `PGUSER`·`PGPASSWORD`로 넘긴다. `.env` 전체를 넘기지 않고 필요한 값만 `environment:`에 적었다.
+- 공식 예시와 다르게 한 것: 예제 DAG을 끈다(`LOAD_EXAMPLES=false`). airflow-init의 자원 경고·폴더 목록 출력을 빼고 Airflow 키 세 개가 비었는지 먼저 본다. 키를 compose의 `:?`로 막으면 Airflow를 쓰지 않는 `docker compose up`까지 멈추기 때문이다. JWT 비밀값이 비면 공식 예시는 고정 문자열을 넣지만 여기서는 init이 멈춘다. config·plugins 폴더는 마운트하지 않는다. 저장소를 `/opt/kamp`에, `dags/`와 `airflow/logs/`를 각 자리에 마운트한다. 포트는 127.0.0.1에만 연다.
+- C 드라이브 여유가 6.1GB라 Airflow 이미지를 받으려면 기존 이미지를 지워야 해서, Airflow 서비스 전부에 `profiles: ["airflow"]`를 붙였다. `docker compose up`은 Airflow를 빌드·실행하지 않는다. 이미지를 빌드한 뒤 profile을 지운다(compose 파일 주석에도 적었다). 아래 Airflow 빌드와 실행 절에서 빌드하고 지웠다.
+- DAG 작업은 BashOperator로 `/opt/pipeline-venv/bin/...`을 부른다. venv에는 `requirements-pipeline.txt`와 paho-mqtt·evidently를 한 번의 pip 호출로 깐다. pipeline 이미지는 세 번에 나눠 깔았으므로, 빌드 뒤 두 환경의 `pip freeze`를 비교해야 한다(5단계 절의 방식).
+
+## 2026-12-13 승격 규칙 (retrain_weekly)
+
+`training/promote.py`. `train.py --no-promote`가 등록한 가장 최근 버전과 별칭 `Production` 버전을 비교한다. 비교 값은 두 버전의 태그 `valid_pr_auc`(검증 구간 앞까지만 학습한 모델의 검증 예측, `docs/problem_definition.md` 3절)다. 검증 구간이 같은지는 각 버전 실행의 파라미터 `valid_row_no_min`, `valid_row_no_max`, `valid_rows`로 본다. 다르면 옮기지 않는다. 같고 새 값이 더 클 때만 별칭을 옮긴다(같으면 그대로). `Production` 별칭이 없으면 옮기지 않는다. 결과는 새 버전의 태그 `promotion_decision`(`promoted`, `not_better`, `valid_split_differs`, `no_production_alias`)과 비교한 버전·값·검증 구간으로 남긴다. 가장 최근 버전이 이미 `Production`이면 태그를 쓰지 않고 끝낸다(버전 1만 있을 때 실제로 돌려 확인했다).
+
+## 2026-12-13 드리프트 리포트
+
+- 기준은 학습 구간 전체(`mart.fct_shot_features`, `training/data.py`의 분할), 비교는 `staging.stg_shot_stream`(dbt view)에서 `prod_date`가 마지막 날짜 라벨에서 6일 전 이후인 샷이다. `shot_ts`는 날짜 라벨과 맞지 않는 재구성 값이라(라벨 2021-09-28인 스트림 샷의 `shot_ts`가 2021-10-24~25, 콘솔 출력) 분할과 같은 날짜 라벨을 썼다. 스트림이 비어 있으면 시험 구간 마지막 7개 날짜 라벨이다. 파일 이름의 기준일은 비교 데이터의 마지막 `prod_date`다.
+- 변수는 `feature_list(rolling=False, mechanical=True)`의 15개다. 판정은 `DataDriftPreset` 기본값(열 50% 이상이면 데이터셋 드리프트, 열별 방법은 Evidently가 고른다)을 바꾸지 않았다. 열별 판정은 `snapshot.dict()`의 `ValueDrift` 값과 임계값으로 읽고, `DriftedColumnsCount`와 개수가 다르면 멈춘다.
+- 첫 결과(스트림 100샷)는 15/15였다. 학습 구간 안의 기간을 비교 데이터로 넣어도 10~14개가 드리프트로 나와서 이 판정은 지금 데이터에서 변별력이 낮다. 숫자는 README 드리프트 절. 판정 기준은 바꾸지 않았다.
+- `summary.csv`는 실행마다 한 줄을 붙인다. 같은 기준일로 다시 돌리면 HTML은 덮어쓰고 요약 줄은 하나 더 생긴다(`run_at`으로 가린다).
+
+## 2026-12-13 CI와 pre-commit
+
+- CI는 `ubuntu-24.04`, Python 3.11에서 `requirements-pipeline.txt`와 paho-mqtt·evidently·ruff를 깐다. DB 계정은 서비스 컨테이너 전용 값(`ci`)이다. 순서는 ruff → `psql`로 `db/init/01_schemas.sql` → 합성 CSV를 `ci_raw`에 적재 → `dbt build --target ci` → `pytest`. 아직 push하기 전이라 한 번도 돌지 않았다.
+- pre-commit의 nbstripout은 `--keep-id`를 준다. 0.9.2는 기본으로 셀 id를 0, 1, 2…로 바꿔서, 옵션 없이 돌리면 노트북 여러 줄이 바뀐다.
+- `privacy_check.py`는 pre-commit에서 `language: python`(표준 라이브러리만 씀), 파일 목록 없이 스테이징한 내용을 검사한다.
+
+## 2026-12-13 Airflow 빌드와 실행
+
+- C 드라이브 여유가 29GB로 늘어 `kamp-airflow:stage7`을 빌드하고 compose의 `profiles: ["airflow"]`와 그 주석을 지웠다. 이제 `docker compose up`이 Airflow 다섯 서비스를 같이 띄운다. 이미지는 5.69GB이고, 빌드 뒤 C 드라이브 여유는 14GB였다(`docker system df` 기준 빌드 캐시 17.4GB, 그중 회수 가능 6.5GB. 지우지 않았다).
+- `pip freeze` 비교: pipeline 이미지와 `/opt/pipeline-venv`가 183개 패키지 중 다섯 개에서 달랐다(google-auth 2.63.3/2.63.4, narwhals 2.30.0/2.31.0, regex 2026.12.6/2026.12.8, sqlglot 30.38.0/30.39.0, uvloop 0.23.0/0.24.0, 앞이 pipeline). venv를 나중에 깔아 새 판이 잡힌 것이라 `airflow/Dockerfile`에서 pipeline 쪽 판으로 고정했고, 다시 빌드한 뒤 차이가 없어졌다.
+- 메모리(Docker 할당 10GB, `docker stats`): 전부 떠 있을 때 mlflow 2.0GiB, scheduler 390MiB, apiserver 276MiB, triggerer 244MiB, dag-processor 213MiB이고 나머지는 앞 단계와 비슷했다. `retrain_weekly`(시행 3회)가 도는 동안 15초마다 잰 최댓값은 scheduler 1.7GiB, 컨테이너 합계 5.5GiB였다. triggerer는 그대로 둔다.
+- `retrain_weekly` 시험 실행(`N_TRIALS=3`)은 버전 2를 등록했다. 검증 PR-AUC 0.885755로 Production 버전 1(0.890571)보다 낮아 `promotion_decision=not_better`가 붙고 별칭은 버전 1에 남았다. 두 버전의 검증 구간(row_no 51581~61895, 10,315행)은 같았다. 학습 단계가 덮어쓴 `reports/model`·`reports/figures`는 `git restore`로 되돌렸다. gitignore 대상인 `data/processed/test_predictions.csv`는 버전 2 학습 결과로 바뀐 채다.
+- `tests/test_dags.py`는 저장소의 `dags/`를 읽을 때 `_common`을 못 찾아 실패했다. Airflow는 설정한 dags 폴더만 `sys.path`에 넣기 때문이다. 테스트에서 그 폴더를 `sys.path`에 넣게 고쳤고, Airflow 컨테이너에 pytest 9.2.0을 임시로 깔아 돌려 통과했다. 이미지에는 pytest를 넣지 않았다.

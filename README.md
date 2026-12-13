@@ -1,6 +1,6 @@
 # 주조 공정 불량 예측 (KAMP 주조 공정최적화 AI 데이터셋)
 
-KAMP의 다이캐스팅 공정 데이터(53번 페이지 기준, 샷 1회가 1행)로 샷 단위 불량을 예측하고, 불량과 함께 움직이는 공정 변수를 찾는 프로젝트다. 지금은 6단계까지 되어 있다(0 환경 준비·원본 확인, 1 EDA·문제 정의, 2 Pandera 검사·TimescaleDB 적재·dbt 모델, 3 SQL 분석·Tableau용 집계 추출, 4 LightGBM 학습과 MLflow 등록, 5 FastAPI 예측 API, 6 MQTT로 샷을 다시 흘려 보내는 시뮬레이터·수집기와 Grafana 대시보드).
+KAMP의 다이캐스팅 공정 데이터(53번 페이지 기준, 샷 1회가 1행)로 샷 단위 불량을 예측하고, 불량과 함께 움직이는 공정 변수를 찾는 프로젝트다. 지금은 7단계까지 되어 있다(0 환경 준비·원본 확인, 1 EDA·문제 정의, 2 Pandera 검사·TimescaleDB 적재·dbt 모델, 3 SQL 분석·Tableau용 집계 추출, 4 LightGBM 학습과 MLflow 등록, 5 FastAPI 예측 API, 6 MQTT로 샷을 다시 흘려 보내는 시뮬레이터·수집기와 Grafana 대시보드, 7 Evidently 드리프트 리포트·CI·pre-commit·Airflow DAG). DAG 세 개는 로컬 Airflow에서 `dags test`로 한 번씩 돌렸고, CI는 push마다 GitHub Actions에서 돌게 해 두었다.
 
 모델에서 나온 것은 이렇다. 시험 구간은 마지막 14개 날짜 라벨(2021-09-28~10-11, 11,717샷, 불량 472건)이고 모델과 임계값을 다 정한 뒤에 평가했다.
 
@@ -67,9 +67,14 @@ flowchart LR
   ING -. 새 샷만 .-> I
   ST --> GR[Grafana<br/>대시보드·경보]
   P --> GR
+  ST --> EV[drift_report.py<br/>Evidently]
+  F --> EV
+  AF[Airflow] -. 매일 dbt build .-> F
+  AF -. 매주 재학습·승격 .-> G
+  AF -. 매주 드리프트 .-> EV
 ```
 
-점선 상자(OPC UA)는 구현하지 않았고 위치만 표시했다. 실제 라인이면 PLC 태그를 OPC UA 게이트웨이가 읽어 MQTT로 내보내고, 이 저장소에서는 시뮬레이터가 CSV로 그 역할을 대신한다. Airflow·Evidently(7단계)는 아직 없다.
+점선 상자(OPC UA)는 구현하지 않았고 위치만 표시했다. 실제 라인이면 PLC 태그를 OPC UA 게이트웨이가 읽어 MQTT로 내보내고, 이 저장소에서는 시뮬레이터가 CSV로 그 역할을 대신한다. Airflow가 하는 작업은 pipeline 컨테이너에서 손으로도 돌릴 수 있다(아래 실행).
 
 | compose 서비스 | 호스트 포트 | 하는 일 |
 |---|---|---|
@@ -79,7 +84,8 @@ flowchart LR
 | `mosquitto` | `127.0.0.1:${MQTT_PORT}`(기본 1883) | MQTT 브로커. 설정은 `mosquitto/mosquitto.conf`(리스너 1883, 익명 허용) |
 | `ingest` | 없음 | 수집기(`ingest/ingest.py`). `factory/#`를 구독해 검사 → `raw.shot_stream` 또는 `raw.quarantine`, 새로 들어간 샷만 `/predict`. pipeline과 같은 이미지 |
 | `grafana` | `127.0.0.1:${GRAFANA_PORT}`(기본 3000) | 대시보드 `casting-live`와 경보 규칙 하나. 데이터 소스·대시보드·경보는 `monitoring/grafana/`에서 프로비저닝한다 |
-| `pipeline` | 없음 | Python 3.11 작업용 컨테이너(`profiles: ["tools"]`). 적재, dbt, SQL 분석, 학습, 시뮬레이터, 테스트를 여기서 돌린다 |
+| `pipeline` | 없음 | Python 3.11 작업용 컨테이너(`profiles: ["tools"]`). 적재, dbt, SQL 분석, 학습, 드리프트, 시뮬레이터, 테스트를 여기서 돌린다 |
+| `airflow-init`, `airflow-apiserver`, `airflow-scheduler`, `airflow-dag-processor`, `airflow-triggerer` | `airflow-apiserver`만 `127.0.0.1:${AIRFLOW_PORT}`(기본 8080) | `docker compose up`으로 같이 뜬다(`airflow-init`은 한 번 돌고 끝난다). LocalExecutor, 메타데이터는 같은 Postgres의 `airflow` DB. DAG 작업은 이미지 안 `/opt/pipeline-venv`(pipeline과 같은 패키지)로 돈다 |
 
 dbt 모델 계보는 `docs/dbt_lineage.md`에 있다. staging에서 바꾸는 것은 다음과 같다(결정 근거는 `docs/decisions.md`).
 
@@ -91,7 +97,7 @@ dbt 모델 계보는 `docs/dbt_lineage.md`에 있다. staging에서 바꾸는 �
 
 ## 실행
 
-Git Bash에서 저장소 루트를 현재 폴더로 두고 돌린다. Docker Desktop이 떠 있어야 하고, `.env.example`을 복사해 `.env`를 만들고 DB 계정 값을 넣어 둔다.
+Git Bash에서 저장소 루트를 현재 폴더로 두고 돌린다. Docker Desktop이 떠 있어야 하고, `.env.example`을 복사해 `.env`를 만들고 DB 계정 값을 넣어 둔다. 아래 `docker compose up -d --build --wait`로 모든 서비스를 띄우려면 Airflow 키 세 개(`FERNET_KEY`, `AIRFLOW__API_AUTH__JWT_SECRET`, `AIRFLOW_ADMIN_PASSWORD`)도 먼저 `.env`에 넣어야 한다. 만드는 법은 이 절 끝의 Airflow 문단에 있다.
 
 ```bash
 export MSYS_NO_PATHCONV=1                  # Git Bash가 컨테이너 경로를 바꾸지 않게
@@ -110,12 +116,30 @@ $RUN python scripts/load_raw.py tests/fixtures/synthetic_shots.csv --schema ci_r
 $RUN dbt build --project-dir dbt --profiles-dir dbt --target ci                   # ci_ 스키마에 같은 모델을 한 번 더
 $RUN pytest -q
 
-docker compose up -d --build --wait                              # 여섯 서비스가 모두 뜨면 0
+docker compose up -d --build --wait                              # Airflow 키 세 개가 .env에 있어야 한다. 모든 서비스가 healthy로 뜨면 0
 curl -s -X POST http://localhost:8000/predict -H 'Content-Type: application/json' -d @tests/fixtures/sample_shot.json
 $RUN python simulator/simulator.py                               # 시험 구간 11,717샷을 60배속으로(약 1.2~2.7초에 한 건)
 $RUN python simulator/simulator.py --speed 600 --limit 100       # 앞 100샷만 빠르게
 docker compose exec mosquitto mosquitto_sub -t 'factory/#' -v     # 오가는 메시지 보기
+
+$RUN python monitoring/drift_report.py                           # → reports/drift/drift_<기준일>.html, summary.csv에 한 줄
+$RUN python -m training.train --no-promote && $RUN python -m training.promote   # retrain_weekly와 같은 순서
+
+.venv/Scripts/pre-commit.exe install                             # 커밋 때 ruff·nbstripout·privacy_check
+.venv/Scripts/pre-commit.exe run --all-files
 ```
+
+Airflow는 다른 서비스와 같이 `docker compose up`으로 뜬다. `.env`에 `FERNET_KEY`, `AIRFLOW__API_AUTH__JWT_SECRET`, `AIRFLOW_ADMIN_PASSWORD`가 있어야 하고, 하나라도 비어 있으면 `airflow-init`이 멈춘다. `AIRFLOW_UID`는 비우면 50000(공식 이미지의 airflow 사용자)이다. 키는 pipeline 컨테이너에서 만들 수 있다.
+
+```bash
+$RUN python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"   # FERNET_KEY
+$RUN python -c "import secrets; print(secrets.token_urlsafe(32))"                               # JWT 비밀값
+docker compose up -d --build --wait
+docker compose exec -T airflow-scheduler airflow dags list-import-errors
+docker compose exec -T airflow-scheduler airflow dags test drift_check
+```
+
+화면은 `http://localhost:8080`(사용자 `admin`)이다. DAG은 만들어질 때 멈춤 상태라 화면에서 켜야 일정대로 돈다.
 
 Grafana는 `http://localhost:3000`(사용자 `admin`, 비밀번호는 `.env`의 `GRAFANA_ADMIN_PASSWORD`)에서 KAMP 폴더의 "주조 라인 실시간"을 연다. 시뮬레이터가 돌고 있어야 값이 들어온다.
 
@@ -254,6 +278,23 @@ MLflow 실험 `casting-defect`에 튜닝 4건, 기준선 4건, 최종 1건이 �
 
 대시보드 `casting-live`의 패널은 용융온도·주입 압력 추이, 불량 확률(점), 경보 횟수, 받은 샷 수, 격리된 메시지 수다. 재생하는 샷의 `shot_ts`는 2021년이라 시간 축은 `raw.shot_stream.ingested_at`과 `ml.predictions.predicted_at`이다. 경보 규칙은 1분마다 최근 5분의 `ml.predictions`에서 `alert`(확률 ≥ 모델 임계값)가 참인 행을 세어 1건 이상이면 발화한다. 알림 채널은 설정하지 않아서 Grafana 화면의 경보 목록에만 나온다. 화면 캡처는 아직 없다.
 
+### 드리프트 점검
+
+`monitoring/drift_report.py`는 학습 구간(61,894샷)을 기준으로, `raw.shot_stream`에서 마지막 날짜 라벨부터 7일 안의 샷을 비교 데이터로 삼는다. 스트림이 비어 있으면 시험 구간의 마지막 7개 날짜 라벨을 쓴다. 변수는 모델 피처 중 현재 샷 값 15개다(롤링 피처는 이 값에서 나온다). 판정은 Evidently 0.7.23 `DataDriftPreset` 기본값 그대로이고, 기준 데이터가 1,000행을 넘어 수치 열은 정규화 Wasserstein 거리 0.1 이상, 0/1 열(`molten_capacity_missing`)은 Jensen-Shannon 거리 0.1 이상이면 드리프트다.
+
+6단계에서 흘려 보낸 100샷(2026-12-12, 날짜 라벨 2021-09-28 하루)으로 2026-12-13에 돌린 결과 15개 변수가 모두 드리프트로 나왔다(`reports/drift/summary.csv`). 이 숫자로 공정이 바뀌었다고 말할 수는 없다. 같은 판정을 기준 데이터 안쪽에 대 보면 이렇다(콘솔 출력, summary.csv에는 넣지 않았다).
+
+| 비교 데이터 | 샷 수 | 드리프트 변수 |
+|---|---|---|
+| `raw.shot_stream` 100샷 | 100 | 15 / 15 |
+| 학습 구간 가운데의 연속 100샷(학습 구간 30,001~30,100번째) | 100 | 14 / 15 |
+| 학습 구간 마지막 7개 날짜 라벨(기준 데이터의 일부) | 8,965 | 10 / 15 |
+| 시험 구간 마지막 7개 날짜 라벨(스트림이 비었을 때의 대체 구간) | 3,893 | 14 / 15 |
+
+기준 데이터에 들어 있는 기간조차 15개 중 10개가 드리프트로 나온다. 두 달치 전체 분포와 며칠치 이하를 견주면 기본 판정은 네 경우 모두 10개 이상을 드리프트로 냈다. 왜 그런지는 따로 보지 않았다. 그래서 지금 이 리포트는 어느 변수가 얼마나 움직였는지 보는 용도로만 쓴다. 판정 기준(기준 구간, 거리 임계값)을 이 데이터에 맞추는 일은 하지 않았다.
+
+리포트 HTML(`reports/drift/drift_*.html`, 4.4MB)은 커밋하지 않는다(gitignore). 열 때는 브라우저로 바로 연다.
+
 ### Tableau
 
 `tableau/extracts/`의 집계 CSV 네 개(날짜 라벨별 불량률, 변수 구간별 불량률, 샷 순번 구간별 불량률, 시험 구간 날짜별 예측 대 실제)로 만든다. 만드는 순서는 `tableau/dashboard_spec.md`에 있다. 캡처는 아직 없다.
@@ -276,6 +317,8 @@ MLflow 실험 `casting-defect`에 튜닝 4건, 기준선 4건, 최종 1건이 �
 - 비용 단가를 모른다. 비용비 10은 단가 없이 정한 값이고 실제 불량·오경보 비용에서 나온 값이 아니다.
 - 5단계 API를 확인하려고 넣은 합성 샷 예측 1행(`ml.predictions` row_no 1, `shot_ts` 2030-03-04)이 남아 있다. 지우지 않았다. Grafana 패널은 `predicted_at` 기준이라 그때 이후 시간 범위에는 나오지 않는다.
 - Grafana는 분석 DB에 `.env`의 DB 계정(소유자 계정)으로 붙는다. 읽기 전용 계정을 따로 두지 않았다. 포트는 127.0.0.1에만 열었다.
+- DAG은 `airflow dags test`로 한 번씩만 돌렸고 일정대로 돈 적은 없다. `tests/test_dags.py`는 Airflow가 없는 곳에서 건너뛰므로 CI에서는 돌지 않는다. Airflow 컨테이너에서 pytest를 임시로 깔아 돌렸을 때는 통과했다.
+- `retrain_weekly`의 학습 단계는 `train.py`를 그대로 부르므로 돌 때마다 `reports/model`의 CSV와 그림, `data/processed/test_predictions.csv`를 새 결과로 덮어쓰고 시험 구간도 다시 평가한다. 승격 여부는 검증 구간 PR-AUC로만 정한다. 2026-12-13 시험 실행(시행 3회)은 버전 2(검증 PR-AUC 0.8858)를 등록했고 버전 1(0.8906)보다 낮아 별칭을 옮기지 않았다. 덮어써진 `reports/` 파일은 되돌렸다.
 - 이 데이터로 만든 공개 분석이 많다. 점수 경쟁보다 평가 방식과 파이프라인을 남기는 데 무게를 둔다.
 
 ## 규모가 커지면 바꿀 곳

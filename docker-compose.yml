@@ -1,5 +1,49 @@
 name: kamp
 
+# Airflow 서비스 공통(아래 airflow-*). 공식 3.4.0 예시의 x-airflow-common에서 Celery 설정을 뺐다
+x-airflow-common: &airflow-common
+  build:
+    context: .
+    dockerfile: airflow/Dockerfile
+  image: kamp-airflow:stage7
+  # .env 전체가 아니라 필요한 값만 넘긴다. Airflow 키가 비어 있으면 airflow-init이 멈춘다
+  # (:?로 막으면 Airflow와 상관없는 docker compose run pipeline까지 멈춘다)
+  environment: &airflow-common-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__CORE__AUTH_MANAGER: airflow.providers.fab.auth_manager.fab_auth_manager.FabAuthManager
+    # 비밀번호를 URI에 넣지 않으려고 libpq 환경변수(PGUSER·PGPASSWORD)로 넘긴다(mlflow와 같은 방식)
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://timescaledb:5432/airflow
+    PGUSER: ${POSTGRES_USER}
+    PGPASSWORD: ${POSTGRES_PASSWORD}
+    AIRFLOW__CORE__FERNET_KEY: ${FERNET_KEY:-}
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__EXECUTION_API_SERVER_URL: http://airflow-apiserver:8080/execution/
+    AIRFLOW__API_AUTH__JWT_SECRET: ${AIRFLOW__API_AUTH__JWT_SECRET:-}
+    AIRFLOW__API_AUTH__JWT_ISSUER: airflow
+    AIRFLOW__SCHEDULER__ENABLE_HEALTH_CHECK: "true"
+    # DAG 작업(/opt/pipeline-venv)이 읽는 값. pipeline 서비스와 같다
+    POSTGRES_USER: ${POSTGRES_USER}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    POSTGRES_DB: ${POSTGRES_DB}
+    POSTGRES_HOST: timescaledb
+    POSTGRES_PORT: "5432"
+    MLFLOW_TRACKING_URI: http://mlflow:5000
+    N_TRIALS: ${N_TRIALS:-}
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./airflow/logs:/opt/airflow/logs
+    - .:/opt/kamp
+  user: "${AIRFLOW_UID:-50000}:0"
+  restart: always
+  depends_on: &airflow-common-depends-on
+    timescaledb:
+      condition: service_healthy
+    mlflow:
+      condition: service_healthy
+    airflow-init:
+      condition: service_completed_successfully
+
 services:
   timescaledb:
     image: timescale/timescaledb:2.32.2-pg17
@@ -169,6 +213,78 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+
+  # Airflow: 공식 3.4.0 docker-compose 예시를 LocalExecutor로 바꾼 것(decisions.md 7단계).
+  # redis·airflow-worker·flower·AIRFLOW__CELERY__*를 빼고 메타 DB는 timescaledb의 airflow DB를 쓴다
+  airflow-apiserver:
+    <<: *airflow-common
+    command: api-server
+    ports:
+      - "127.0.0.1:${AIRFLOW_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type SchedulerJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  airflow-dag-processor:
+    <<: *airflow-common
+    command: dag-processor
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type DagProcessorJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  airflow-triggerer:
+    <<: *airflow-common
+    command: triggerer
+    healthcheck:
+      test: ["CMD-SHELL", 'airflow jobs check --job-type TriggererJob --hostname "$${HOSTNAME}"']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  # 메타 DB 마이그레이션과 관리자 계정 생성. 한 번 돌고 끝난다
+  airflow-init:
+    <<: *airflow-common
+    restart: "no"
+    depends_on:
+      timescaledb:
+        condition: service_healthy
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        for k in AIRFLOW__CORE__FERNET_KEY AIRFLOW__API_AUTH__JWT_SECRET _AIRFLOW_WWW_USER_PASSWORD; do
+          if [[ -z "$${!k}" ]]; then
+            echo "$$k 값이 비어 있다. .env에 FERNET_KEY, AIRFLOW__API_AUTH__JWT_SECRET, AIRFLOW_ADMIN_PASSWORD를 넣는다(README 참고)"
+            exit 1
+          fi
+        done
+        mkdir -p /opt/airflow/logs
+        chown -R "${AIRFLOW_UID:-50000}:0" /opt/airflow/logs
+        /entrypoint airflow version
+    environment:
+      <<: *airflow-common-env
+      _AIRFLOW_DB_MIGRATE: "true"
+      _AIRFLOW_WWW_USER_CREATE: "true"
+      _AIRFLOW_WWW_USER_USERNAME: admin
+      _AIRFLOW_WWW_USER_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-}
+    user: "0:0"
 
 volumes:
   pgdata:

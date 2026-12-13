@@ -1,0 +1,43 @@
+# push·PR마다 ruff, 합성 CSV로 dbt build(ci 타깃), pytest. 원본 데이터는 쓰지 않는다
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      timescaledb:
+        image: timescale/timescaledb:2.32.2-pg17
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: kamp
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d kamp"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      POSTGRES_USER: ci
+      POSTGRES_PASSWORD: ci
+      POSTGRES_DB: kamp
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: "5432"
+      PGPASSWORD: ci
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+      # paho-mqtt·evidently는 pipeline 이미지의 별도 RUN 줄과 같은 판(docker/pipeline.Dockerfile)
+      - run: pip install -r requirements-pipeline.txt paho-mqtt==2.2.0 evidently==0.7.23 ruff==0.17.6
+      - run: ruff check .
+      # 서비스 컨테이너는 checkout 전에 떠서 db/init을 마운트할 수 없다
+      - run: psql -h localhost -U ci -d kamp -v ON_ERROR_STOP=1 -f db/init/01_schemas.sql
+      - run: python scripts/load_raw.py tests/fixtures/synthetic_shots.csv --schema ci_raw
+      - run: dbt build --project-dir dbt --profiles-dir dbt --target ci
+      - run: pytest -q

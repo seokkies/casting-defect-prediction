@@ -1,5 +1,5 @@
 -- 볼륨이 처음 생길 때 POSTGRES_DB(kamp)에서 한 번만 돈다. 이후 스키마 변경은 db/migrations/에 둔다.
--- CI를 붙일 때(7단계)는 checkout 뒤 psql로 이 파일을 직접 실행하게 한다.
+-- CI(7단계)는 checkout 뒤 psql로 이 파일을 직접 실행한다.
 
 create database mlflow;
 create database airflow;

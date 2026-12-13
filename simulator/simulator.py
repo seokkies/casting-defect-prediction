@@ -4,7 +4,8 @@
 샷마다 JSON 한 건을 QoS 1로 발행한다. 메시지 사이는 shot_ts 간격을 배속으로 나눈 만큼 쉰다.
 빈 값은 null로 보낸다. 실제 공장이라면 이 자리에 PLC → OPC UA 게이트웨이가 온다.
 
-사용(pipeline 컨테이너): python simulator/simulator.py [--speed 60] [--limit 100]
+사용(pipeline 컨테이너): python simulator/simulator.py [--speed 60] [--limit 100] [--date 2021-09-28]
+--date를 주면 시험 구간 대신 그 날짜 라벨의 샷을 보낸다(monitoring/demo 시연용).
 원본 파일 이름은 RAW_CSV 환경변수(data/raw/ 아래)다.
 """
 
@@ -13,6 +14,7 @@ import json
 import os
 import sys
 import time
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -46,6 +48,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--speed", type=float, default=60, help="배속(기본 60)")
     ap.add_argument("--limit", type=int, default=None, help="보낼 샷 수(기본 전부)")
+    ap.add_argument("--date", type=date.fromisoformat, default=None, help="이 날짜 라벨의 샷만(기본 시험 구간)")
     args = ap.parse_args(argv)
     if args.speed <= 0 or (args.limit is not None and args.limit < 1):
         ap.error("--speed는 0보다, --limit은 1 이상이어야 한다")
@@ -54,7 +57,10 @@ def main(argv=None) -> int:
 
     df = add_timeline(pd.read_csv(ROOT / "data" / "raw" / os.environ.get("RAW_CSV", "Investment_Casting.csv")))
     df.columns = [c.lower() for c in df.columns]
-    msgs = messages(test_shots(df).head(args.limit))
+    shots = df[df["prod_date"] == args.date].sort_values("row_no") if args.date else test_shots(df)
+    if shots.empty:
+        ap.error(f"{args.date} 라벨의 샷이 없다")
+    msgs = messages(shots.head(args.limit))
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id="kamp-simulator")
     client.connect(os.environ.get("MQTT_HOST", "mosquitto"), int(os.environ.get("MQTT_PORT", "1883")))

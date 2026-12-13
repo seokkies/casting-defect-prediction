@@ -1,4 +1,5 @@
 # 호스트에서 .venv/Scripts/pre-commit.exe install 로 커밋 때 돌게 한다. 버전은 고를 때 각 저장소의 최신 태그
+exclude: ^docs/img/pipeline_flow\.gif$
 repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6  # requirements-dev.txt의 ruff와 같은 판

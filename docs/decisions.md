@@ -30,10 +30,10 @@
 
 ## 2026-12-10 1단계 EDA
 
-- 검증 구간은 학습 구간(라벨 있는 61,894행, `row_no` 순)에 `TimeSeriesSplit(n_splits=5)`(gap 0)를 쓴 마지막 겹으로 두었다. n_splits는 따로 정하지 않고 scikit-learn 기본값 5를 썼다. 호스트 `.venv`에는 모델 패키지를 넣지 않아서(모델 학습은 4단계 컨테이너에서 한다) 같은 식으로 계산했다(검증 10,315행, row_no 51,581~61,895). 4단계에서 실제 클래스 출력과 맞춰 본다.
-- 노트북 불량률 구간은 학습 구간 `prod_date` 50개를 다시 뽑는 묶음 부트스트랩(B=2000, seed 20261208)이다. seed 1~5로 바꿔도 구간 끝이 0.8%p 안에서 움직였다(`reports/eda_numbers.json` `production_count_bins_seed_spread_pp`).
+- 검증 구간은 학습 구간(라벨 있는 61,894행, `row_no` 순)에 `TimeSeriesSplit(n_splits=5)`(gap 0)를 쓴 마지막 겹으로 두었다. n_splits는 따로 정하지 않고 scikit-learn 기본값 5를 썼다. 호스트 `.venv`에는 모델 패키지를 넣지 않아서(모델 학습은 4단계 컨테이너에서 한다) 같은 식으로 계산했다(검증 10,315행, row_no 51,581\~61,895). 4단계에서 실제 클래스 출력과 맞춰 본다.
+- 노트북 불량률 구간은 학습 구간 `prod_date` 50개를 다시 뽑는 묶음 부트스트랩(B=2000, seed 20261208)이다. seed 1\~5로 바꿔도 구간 끝이 0.8%p 안에서 움직였다(`reports/eda_numbers.json` `production_count_bins_seed_spread_pp`).
 - 노트북 집계 숫자는 `reports/eda_numbers.json`에 쓴다. 샷 단위 값이 없어 커밋한다. 샷 하나가 점 하나인 그림은 `reports/figures/private/`(gitignore)에 둔다.
-- 결측·0 값 처리의 선택지 비교는 `docs/problem_definition.md` 7절에, 비용비 후보는 8절에 적었다. 7절의 숫자는 노트북 14절에서 냈다. 불량률 차이의 구간은 위와 같은 묶음 부트스트랩이고 seed 1~5의 구간 끝 범위를 `reports/eda_numbers.json` `state_defect_train`에 같이 넣었다.
+- 결측·0 값 처리의 선택지 비교는 `docs/problem_definition.md` 7절에, 비용비 후보는 8절에 적었다. 7절의 숫자는 노트북 14절에서 냈다. 불량률 차이의 구간은 위와 같은 묶음 부트스트랩이고 seed 1\~5의 구간 끝 범위를 `reports/eda_numbers.json` `state_defect_train`에 같이 넣었다.
 
 ## 2026-12-10 결측·0 값 처리 결정
 
@@ -99,14 +99,14 @@ select decompress_chunk(c, true) from show_chunks('raw.shot_readings') c;
 ## 2026-12-11 3단계 SQL 분석
 
 - 패키지·이미지는 늘리지 않았다. Wilson 구간은 `scripts/run_sql.py`에 식을 직접 썼다(z = 1.959964). 이미지 태그 `kamp-pipeline:stage2`를 그대로 쓴다.
-- 쿼리는 mart(`mart.fct_daily_defect`, `mart.fct_shot_features`)만 읽는다. 학습 구간 조건은 `prod_date < date '2021-09-28'`이고 02~04에만 건다.
+- 쿼리는 mart(`mart.fct_daily_defect`, `mart.fct_shot_features`)만 읽는다. 학습 구간 조건은 `prod_date < date '2021-09-28'`이고 02\~04에만 건다.
 - 01a 7일 이동 불량률은 달력 7일 창(`range between interval '6 days' preceding and current row`)의 불량 수 합 / 샷 수 합이다. 날짜 라벨이 빠진 날이 있어 행 7개 창을 쓰지 않았다.
 - 01b는 `time_bucket('1 day', shot_ts, 'Asia/Seoul')`로 서울 자정에 끊는다.
 - 02 변수는 stg_shots의 공정 변수 15개 전부다. `NTILE(10)`은 같은 값을 row_no 순으로 다른 구간에 나눠 넣어 구간 차이에 시간 차이가 섞이므로, 같은 값의 샷은 그 값이 처음 걸린 구간(가장 낮은 번호)으로 모았다. 그래서 값 종류가 적은 변수는 구간이 10개보다 적다. NULL은 `decile 0`, `bin = 'missing'`.
 - 03 변화량은 `x(t-1) - x(t-5)`로 정했다. 행이 번갈아 바뀌는 날이 많아(`docs/problem_definition.md` 6절) 홀수 거리끼리 빼야 같은 흐름 안의 변화가 된다. 직전 5샷이 모두 양품인 샷끼리 비교한 열(`*_after_5_good`)을 같이 낸다. 불량이 연달아 나오는 효과를 떼어 보려는 것이다. dbt 롤링 피처의 변화량은 `docs/problem_definition.md` 6절 (a) 정의(`x(t-1) - x(t-2)`)대로 두고, 4단계에서 롤링 피처가 PR-AUC를 올리는지로 거른다.
 - 04 구간 경계는 1단계 노트북과 같게 했다. 샷 수·불량 수가 `reports/eda_numbers.json` `production_count_bins_train`과 구간마다 같다.
 - `tableau/export_extracts.py`는 같은 SQL 파일을 다시 돌려 `reports/sql`과 같은 숫자를 낸다. CSV는 UTF-8 BOM을 붙여 쓴다.
-- Wilson 구간은 샷을 독립으로 본다. 주요 비교 다섯 개는 날짜 묶음 부트스트랩(B=2000, seed 20261209)으로도 차이 구간이 0을 포함하지 않았지만 구간은 더 넓었다(주입 압력 최하위 구간 Wilson 23.8~25.9%, 부트스트랩 18.4~36.2%). 스크립트는 `scripts/bootstrap_sql_compare.py`, 결과는 `reports/bootstrap_compare.csv`(집계만)다. `reports/sql`에는 쿼리 결과 CSV만 둔다(쿼리 수 = CSV 수).
+- Wilson 구간은 샷을 독립으로 본다. 주요 비교 다섯 개는 날짜 묶음 부트스트랩(B=2000, seed 20261209)으로도 차이 구간이 0을 포함하지 않았지만 구간은 더 넓었다(주입 압력 최하위 구간 Wilson 23.8\~25.9%, 부트스트랩 18.4\~36.2%). 스크립트는 `scripts/bootstrap_sql_compare.py`, 결과는 `reports/bootstrap_compare.csv`(집계만)다. `reports/sql`에는 쿼리 결과 CSV만 둔다(쿼리 수 = CSV 수).
 
 ## 2026-12-12 4단계 패키지·이미지 버전
 
@@ -134,11 +134,11 @@ pandas를 낮춘 뒤 확인한 것: `pip check` 문제 없음, 기존 `pytest` 3
 
 ## 2026-12-12 4단계 학습 설계
 
-- 분할: `training/data.py`가 scikit-learn `TimeSeriesSplit(n_splits=5)`의 마지막 겹을 검증 구간으로 쓴다. 실제 클래스 출력이 1단계에서 손으로 계산한 값과 같다(검증 row_no 51,581~61,895, 10,315행, 2021-09-19~09-27). `train.py`가 이 값을 assert로 확인하고 MLflow 파라미터로 남긴다.
+- 분할: `training/data.py`가 scikit-learn `TimeSeriesSplit(n_splits=5)`의 마지막 겹을 검증 구간으로 쓴다. 실제 클래스 출력이 1단계에서 손으로 계산한 값과 같다(검증 row_no 51,581\~61,895, 10,315행, 2021-09-19\~09-27). `train.py`가 이 값을 assert로 확인하고 MLflow 파라미터로 남긴다.
 - 피처: 현재 샷 공정 변수 13개(15개에서 중복 열 top_temp3·bottom_temp3을 뺌), `production_count`, `molten_capacity_missing`, 롤링 피처(13개 변수 x 평균·표준편차·변화량 = 39개). 중복 열을 뺀 근거는 `docs/problem_definition.md` 5절에 있다. 상수 열·시간·번호 열은 mart에 없거나 피처에서 뺀다.
 - 형체력(mechanical_strength)을 "뺀" 묶음은 현재 값과 롤링 피처를 모두 뺀다. 측정 시점을 모르는 열을 통째로 뺐을 때를 보려는 것이다.
-- 피처 묶음 넷(롤링 포함·제외 x 형체력 포함·제외)을 같은 탐색 공간·같은 시행 수로 따로 튜닝한다. 고르는 규칙은 결과를 보기 전에 코드에 적었다. 롤링은 형체력 포함 쌍의 학습 구간 CV PR-AUC(고른 설정을 seed 1~5로 다시 돌린 평균)가 더 높으면 넣는다. 형체력은 고른 롤링 설정에서 검증 구간 PR-AUC(seed 1~5 평균)가 더 높으면 넣는다. 검증 구간은 CV의 마지막 겹이기도 해서 두 기준은 서로 독립이 아니다.
-- 튜닝: 조기 종료를 쓰지 않고 나무 수도 탐색한다. 불균형은 `scale_pos_weight`(1~25, 로그)로 탐색한다. TPESampler seed 20261209. 시행 수는 `N_TRIALS`(기본 25). 처음 기본값을 50으로 잡았다가 시험 실행(N_TRIALS=2)에서 시행 하나가 10~20초 걸려 4개 묶음 x 50회가 한 시간을 넘길 것으로 보고 25로 줄였다.
+- 피처 묶음 넷(롤링 포함·제외 x 형체력 포함·제외)을 같은 탐색 공간·같은 시행 수로 따로 튜닝한다. 고르는 규칙은 결과를 보기 전에 코드에 적었다. 롤링은 형체력 포함 쌍의 학습 구간 CV PR-AUC(고른 설정을 seed 1\~5로 다시 돌린 평균)가 더 높으면 넣는다. 형체력은 고른 롤링 설정에서 검증 구간 PR-AUC(seed 1\~5 평균)가 더 높으면 넣는다. 검증 구간은 CV의 마지막 겹이기도 해서 두 기준은 서로 독립이 아니다.
+- 튜닝: 조기 종료를 쓰지 않고 나무 수도 탐색한다. 불균형은 `scale_pos_weight`(1\~25, 로그)로 탐색한다. TPESampler seed 20261209. 시행 수는 `N_TRIALS`(기본 25). 처음 기본값을 50으로 잡았다가 시험 실행(N_TRIALS=2)에서 시행 하나가 10\~20초 걸려 4개 묶음 x 50회가 한 시간을 넘길 것으로 보고 25로 줄였다.
 - 기준선은 고른 피처 묶음과 같은 피처를 쓴다. B1은 학습 행 중앙값 대치 + 표준화 + `class_weight="balanced"`, B2는 `class_weight="balanced"` 의사결정나무로 깊이 3·4·6·8·12 중 학습 구간 CV PR-AUC가 가장 높은 것을 쓴다, B3은 학습 행의 양품으로 대치·표준화·PCA(분산 90%)를 적합하고 재구성 오차를 점수로 쓴다.
 - 임계값: 비용비 1·5·10·20·50마다 검증 구간 앞까지만 학습한 모델의 검증 예측에서 비용(놓친 불량 x 비용비 + 오경보)이 가장 낮은 확률을 고른다. 같은 비용이면 높은 임계값. 기준값은 비용비 10이다(2026-12-12 결정). 나머지 후보는 비교용으로 곡선과 표에 남긴다. MLflow 최종 실행과 모델 버전 태그 `cost_ratio`에는 "비용비 10(시험 결과를 보기 전에 정함)"이라고 적었다. 임계값을 정한 모델(학습 구간 앞부분)과 시험 구간을 채점하는 최종 모델(학습 구간 전체)은 다르므로, 확률의 눈금이 조금 달라질 수 있다. 이 순서는 `docs/problem_definition.md` 3절에 적은 대로다.
 - 시험 구간 평가의 구간은 시험 구간 날짜 14개를 다시 뽑는 묶음 부트스트랩(B=2000, seed 20261209)이다. 날짜가 14개뿐이라 구간이 넓다.
@@ -222,14 +222,14 @@ paho-mqtt는 `requirements-pipeline.txt`가 아니라 `docker/pipeline.Dockerfil
 
 ## 2026-12-13 드리프트 리포트
 
-- 기준은 학습 구간 전체(`mart.fct_shot_features`, `training/data.py`의 분할), 비교는 `staging.stg_shot_stream`(dbt view)에서 `prod_date`가 마지막 날짜 라벨에서 6일 전 이후인 샷이다. `shot_ts`는 날짜 라벨과 맞지 않는 재구성 값이라(라벨 2021-09-28인 스트림 샷의 `shot_ts`가 2021-10-24~25, 콘솔 출력) 분할과 같은 날짜 라벨을 썼다. 스트림이 비어 있으면 시험 구간 마지막 7개 날짜 라벨이다. 파일 이름의 기준일은 비교 데이터의 마지막 `prod_date`다.
+- 기준은 학습 구간 전체(`mart.fct_shot_features`, `training/data.py`의 분할), 비교는 `staging.stg_shot_stream`(dbt view)에서 `prod_date`가 마지막 날짜 라벨에서 6일 전 이후인 샷이다. `shot_ts`는 날짜 라벨과 맞지 않는 재구성 값이라(라벨 2021-09-28인 스트림 샷의 `shot_ts`가 2021-10-24\~25, 콘솔 출력) 분할과 같은 날짜 라벨을 썼다. 스트림이 비어 있으면 시험 구간 마지막 7개 날짜 라벨이다. 파일 이름의 기준일은 비교 데이터의 마지막 `prod_date`다.
 - 변수는 `feature_list(rolling=False, mechanical=True)`의 15개다. 판정은 `DataDriftPreset` 기본값(열 50% 이상이면 데이터셋 드리프트, 열별 방법은 Evidently가 고른다)을 바꾸지 않았다. 열별 판정은 `snapshot.dict()`의 `ValueDrift` 값과 임계값으로 읽고, `DriftedColumnsCount`와 개수가 다르면 멈춘다.
-- 첫 결과(스트림 100샷)는 15/15였다. 학습 구간 안의 기간을 비교 데이터로 넣어도 10~14개가 드리프트로 나와서 이 판정은 지금 데이터에서 변별력이 낮다. 숫자는 README 드리프트 절. 판정 기준은 바꾸지 않았다.
+- 첫 결과(스트림 100샷)는 15/15였다. 학습 구간 안의 기간을 비교 데이터로 넣어도 10\~14개가 드리프트로 나와서 이 판정은 지금 데이터에서 변별력이 낮다. 숫자는 README 드리프트 절. 판정 기준은 바꾸지 않았다.
 - `summary.csv`는 실행마다 한 줄을 붙인다. 같은 기준일로 다시 돌리면 HTML은 덮어쓰고 요약 줄은 하나 더 생긴다(`run_at`으로 가린다).
 
 ## 2026-12-13 CI와 pre-commit
 
-- CI는 `ubuntu-24.04`, Python 3.11에서 `requirements-pipeline.txt`와 paho-mqtt·evidently·ruff를 깐다. DB 계정은 서비스 컨테이너 전용 값(`ci`)이다. 순서는 ruff → `psql`로 `db/init/01_schemas.sql` → 합성 CSV를 `ci_raw`에 적재 → `dbt build --target ci` → `pytest`. 아직 push하기 전이라 한 번도 돌지 않았다.
+- CI는 `ubuntu-24.04`, Python 3.11에서 `requirements-pipeline.txt`와 paho-mqtt·evidently·ruff를 깐다. DB 계정은 서비스 컨테이너 전용 값(`ci`)이다. 순서는 ruff → `psql`로 `db/init/01_schemas.sql` → 합성 CSV를 `ci_raw`에 적재 → `dbt build --target ci` → `pytest`. GitHub Actions에서 push마다 돈다.
 - pre-commit의 nbstripout은 `--keep-id`를 준다. 0.9.2는 기본으로 셀 id를 0, 1, 2…로 바꿔서, 옵션 없이 돌리면 노트북 여러 줄이 바뀐다.
 - `privacy_check.py`는 pre-commit에서 `language: python`(표준 라이브러리만 씀), 파일 목록 없이 스테이징한 내용을 검사한다.
 
@@ -238,5 +238,5 @@ paho-mqtt는 `requirements-pipeline.txt`가 아니라 `docker/pipeline.Dockerfil
 - C 드라이브 여유가 29GB로 늘어 `kamp-airflow:stage7`을 빌드하고 compose의 `profiles: ["airflow"]`와 그 주석을 지웠다. 이제 `docker compose up`이 Airflow 다섯 서비스를 같이 띄운다. 이미지는 5.69GB이고, 빌드 뒤 C 드라이브 여유는 14GB였다(`docker system df` 기준 빌드 캐시 17.4GB, 그중 회수 가능 6.5GB. 지우지 않았다).
 - `pip freeze` 비교: pipeline 이미지와 `/opt/pipeline-venv`가 183개 패키지 중 다섯 개에서 달랐다(google-auth 2.63.3/2.63.4, narwhals 2.30.0/2.31.0, regex 2026.12.6/2026.12.8, sqlglot 30.38.0/30.39.0, uvloop 0.23.0/0.24.0, 앞이 pipeline). venv를 나중에 깔아 새 판이 잡힌 것이라 `airflow/Dockerfile`에서 pipeline 쪽 판으로 고정했고, 다시 빌드한 뒤 차이가 없어졌다.
 - 메모리(Docker 할당 10GB, `docker stats`): 전부 떠 있을 때 mlflow 2.0GiB, scheduler 390MiB, apiserver 276MiB, triggerer 244MiB, dag-processor 213MiB이고 나머지는 앞 단계와 비슷했다. `retrain_weekly`(시행 3회)가 도는 동안 15초마다 잰 최댓값은 scheduler 1.7GiB, 컨테이너 합계 5.5GiB였다. triggerer는 그대로 둔다.
-- `retrain_weekly` 시험 실행(`N_TRIALS=3`)은 버전 2를 등록했다. 검증 PR-AUC 0.885755로 Production 버전 1(0.890571)보다 낮아 `promotion_decision=not_better`가 붙고 별칭은 버전 1에 남았다. 두 버전의 검증 구간(row_no 51581~61895, 10,315행)은 같았다. 학습 단계가 덮어쓴 `reports/model`·`reports/figures`는 `git restore`로 되돌렸다. gitignore 대상인 `data/processed/test_predictions.csv`는 버전 2 학습 결과로 바뀐 채다.
+- `retrain_weekly` 시험 실행(`N_TRIALS=3`)은 버전 2를 등록했다. 검증 PR-AUC 0.885755로 Production 버전 1(0.890571)보다 낮아 `promotion_decision=not_better`가 붙고 별칭은 버전 1에 남았다. 두 버전의 검증 구간(row_no 51581\~61895, 10,315행)은 같았다. 학습 단계가 덮어쓴 `reports/model`·`reports/figures`는 `git restore`로 되돌렸다. gitignore 대상인 `data/processed/test_predictions.csv`는 버전 2 학습 결과로 바뀐 채다.
 - `tests/test_dags.py`는 저장소의 `dags/`를 읽을 때 `_common`을 못 찾아 실패했다. Airflow는 설정한 dags 폴더만 `sys.path`에 넣기 때문이다. 테스트에서 그 폴더를 `sys.path`에 넣게 고쳤고, Airflow 컨테이너에 pytest 9.2.0을 임시로 깔아 돌려 통과했다. 이미지에는 pytest를 넣지 않았다.

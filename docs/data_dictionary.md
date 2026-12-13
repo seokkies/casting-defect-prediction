@@ -26,7 +26,7 @@
 
 ## 처리 방법 요약
 
-- 0 값 처리(mold_temperature, molten_capacity, mechanical_strength)는 `docs/problem_definition.md` 0절 표대로 정했다(`docs/decisions.md` 2026-12-10). 아래 처리 칸의 0 값 부분이 그 결정이다.
+- 0 값 처리(mold_temperature, molten_capacity, mechanical_strength)는 `docs/problem_definition.md` 7절에서 정했다(2026-12-10 결정). 아래 처리 칸의 0 값 부분이 그 결정이다.
 - 극단값은 지우거나 바꾸지 않는다. 학습 구간에서 극단값 행의 불량률이 매우 높아(injection_pressure 낮은 쪽 1,602행 중 1,582행 불량) 센서 오류보다 실제 공정 상태로 보는 편이 데이터와 맞는다. 근거는 `reports/eda_numbers.json`의 `extremes_3iqr`. 가이드북도 이상치를 지우면 불량 데이터가 같이 지워질 수 있다고 적는다(p.46).
 - 상수 열 top_temp4·bottom_temp4는 staging에서 뺀다. line_unit·production은 staging까지 두고 피처에서 뺀다.
 

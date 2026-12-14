@@ -41,7 +41,7 @@ const PER_DAY = 60;
 const THRESHOLD = 0.25;
 const BY_RATIO = { 1: 0.5, 5: 0.4, 10: THRESHOLD, 20: 0.15, 50: 0.05 };
 
-// ── 목업 모델: 중첩 노드로 만들고, 여기서 따로 쓴 순회로 확률을 낸다.
+// ── 목업 모델: 중첩 노드로 만들고, 여기서 따로 쓴 순회로 확률을 낸다(src/infer.js 를 쓰지 않는다).
 // 노드 { f, t, miss, dl, L, R } 또는 잎 { v }. 빈칸 코드 0·1·2 가 다 들어가게 짠다.
 const leaf = () => ({ v: Math.round(between(-1.2, 1.0) * 1000) / 1000 });
 const split = (name, miss, dl, L, R) => ({ f: fi(name), t: name === 'molten_capacity_missing' ? 0.5 : center(name), miss, dl, L, R });

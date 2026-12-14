@@ -1,0 +1,13 @@
+{
+  "name": "kamp-twin",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "mock": "node export/make_mock.mjs",
+    "build": "node build.mjs"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
+  }
+}

@@ -1,0 +1,1 @@
+이 파일이 있으면 build.mjs 가 world/index.js 를 기본 월드로 쓴다. 없으면 스텁 월드(world_boxes.js).

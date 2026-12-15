@@ -1,0 +1,7 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #E4E7EA; color: #15181C; font-family: "Pretendard Variable", sans-serif; }
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui > * { pointer-events: auto; }
+.empty-scene { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 24px; opacity: .7; }
+/* freeze: 연출 시간 0 과 같이 CSS 전환도 끈다 */
+.freeze *, .freeze *::before, .freeze *::after { transition: none !important; animation: none !important; }

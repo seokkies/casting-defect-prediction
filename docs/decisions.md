@@ -106,7 +106,7 @@ select decompress_chunk(c, true) from show_chunks('raw.shot_readings') c;
 - 03 변화량은 `x(t-1) - x(t-5)`로 정했다. 행이 번갈아 바뀌는 날이 많아(`docs/problem_definition.md` 6절) 홀수 거리끼리 빼야 같은 흐름 안의 변화가 된다. 직전 5샷이 모두 양품인 샷끼리 비교한 열(`*_after_5_good`)을 같이 낸다. 불량이 연달아 나오는 효과를 떼어 보려는 것이다. dbt 롤링 피처의 변화량은 `docs/problem_definition.md` 6절 (a) 정의(`x(t-1) - x(t-2)`)대로 두고, 4단계에서 롤링 피처가 PR-AUC를 올리는지로 거른다.
 - 04 구간 경계는 1단계 노트북과 같게 했다. 샷 수·불량 수가 `reports/eda_numbers.json` `production_count_bins_train`과 구간마다 같다.
 - `tableau/export_extracts.py`는 같은 SQL 파일을 다시 돌려 `reports/sql`과 같은 숫자를 낸다. CSV는 UTF-8 BOM을 붙여 쓴다.
-- Wilson 구간은 샷을 독립으로 본다. 주요 비교 다섯 개는 날짜 묶음 부트스트랩(B=2000, seed 20261209)으로도 차이 구간이 0을 포함하지 않았지만 구간은 더 넓었다(주입 압력 최하위 구간 Wilson 23.8\~25.9%, 부트스트랩 18.4\~36.2%). 스크립트는 `scripts/bootstrap_sql_compare.py`, 결과는 `reports/bootstrap_compare.csv`(집계만)다. `reports/sql`에는 쿼리 결과 CSV만 둔다(쿼리 수 = CSV 수).
+- Wilson 구간은 샷을 독립으로 본다. 주요 비교 다섯 개는 날짜 묶음 부트스트랩(B=2000, seed 20261209)으로도 차이 구간이 0을 포함하지 않았지만 구간은 더 넓었다(주입 압력 최하위 구간 Wilson 23.8\~25.9%, 부트스트랩 18.4\~36.1%). 스크립트는 `scripts/bootstrap_sql_compare.py`, 결과는 `reports/bootstrap_compare.csv`(집계만)다. `reports/sql`에는 쿼리 결과 CSV만 둔다(쿼리 수 = CSV 수).
 
 ## 2026-12-12 4단계 패키지·이미지 버전
 
